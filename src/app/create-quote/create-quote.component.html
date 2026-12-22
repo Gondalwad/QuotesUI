@@ -8,12 +8,15 @@
   <!-- The guard checked the token on entry; this covers a token that
        expires while the page is open. -->
   @if (auth.isAuthenticated()) {
+    @let author = quoteForm.author;
+    @let text = quoteForm.text;
+
+    <!-- [formRoot] handles submit (and sets novalidate);
+         [formField] binds an input to a field, both ways. -->
     <form
       class="card card--elevated stack"
-      [formGroup]="form"
-      (ngSubmit)="submit()"
-      [attr.aria-busy]="submitting()"
-      novalidate
+      [formRoot]="quoteForm"
+      [attr.aria-busy]="quoteForm().submitting()"
     >
       @if (created(); as quote) {
         <div class="alert alert--success stack stack--sm" role="status">
@@ -31,59 +34,43 @@
       <div class="field">
         <label class="label" for="author">Author</label>
         <input
-          #authorInput
           class="input"
           id="author"
           type="text"
-          formControlName="author"
+          [formField]="author"
           autocomplete="off"
           [attr.aria-invalid]="showErrors('author')"
           aria-describedby="author-help author-error"
         />
         <span class="help-text" id="author-help">
-          {{ form.controls.author.value.trim().length }} / {{ authorMaxLength }} characters
+          {{ author().value().trim().length }} / {{ authorMaxLength }} characters
         </span>
         @if (showErrors('author')) {
-          <span class="error-text" id="author-error">
-            @if (form.controls.author.hasError('server')) {
-              {{ form.controls.author.getError('server') }}
-            } @else if (form.controls.author.hasError('maxlength')) {
-              Author must be at most {{ authorMaxLength }} characters.
-            } @else {
-              Enter the author's name.
-            }
-          </span>
+          <span class="error-text" id="author-error">{{ author().errors()[0].message }}</span>
         }
       </div>
 
       <div class="field">
         <label class="label" for="text">Quote</label>
         <textarea
-          #textInput
           class="input"
           id="text"
           rows="5"
-          formControlName="text"
+          [formField]="text"
           [attr.aria-invalid]="showErrors('text')"
           aria-describedby="text-help text-error"
-          (keydown.control.enter)="submit()"
-          (keydown.meta.enter)="submit()"
+          (keydown.control.enter)="submitFromKeyboard()"
+          (keydown.meta.enter)="submitFromKeyboard()"
         ></textarea>
         <span class="help-text" id="text-help">Press Ctrl+Enter (⌘+Enter on Mac) to add.</span>
         @if (showErrors('text')) {
-          <span class="error-text" id="text-error">
-            @if (form.controls.text.hasError('server')) {
-              {{ form.controls.text.getError('server') }}
-            } @else {
-              Enter the quote text.
-            }
-          </span>
+          <span class="error-text" id="text-error">{{ text().errors()[0].message }}</span>
         }
       </div>
 
       <div class="cluster">
-        <button class="btn btn--primary" type="submit" [disabled]="submitting()">
-          @if (submitting()) {
+        <button class="btn btn--primary" type="submit" [disabled]="quoteForm().submitting()">
+          @if (quoteForm().submitting()) {
             <span class="spinner" aria-hidden="true"></span>
             Adding…
           } @else {
