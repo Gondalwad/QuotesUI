@@ -18,6 +18,7 @@ import { AuthService } from './auth/auth.service';
           </a>
           <nav class="app-nav" aria-label="Main">
             @if (auth.isAuthenticated()) {
+              <a class="btn btn--ghost btn--sm" routerLink="/quotes/new">Add quote</a>
               <button
                 class="btn btn--ghost btn--sm"
                 type="button"

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Quote } from './quote.model';
+import { CreateQuoteRequest, Quote } from './quote.model';
 
 @Injectable({ providedIn: 'root' })
 export class QuoteService {
@@ -21,6 +21,12 @@ export class QuoteService {
   // GET /api/quotes/{id} -> one quote, or 404 with no body.
   getQuote(id: number): Observable<Quote> {
     return this.http.get<Quote>(`${this.baseUrl}/${id}`);
+  }
+
+  // POST /api/quotes -> 201 with the created quote. Needs a signed-in user;
+  // authInterceptor adds the Bearer token.
+  createQuote(request: CreateQuoteRequest): Observable<Quote> {
+    return this.http.post<Quote>(this.baseUrl, request);
   }
 }
 

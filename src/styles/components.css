@@ -108,6 +108,8 @@
   box-shadow: 0 0 0 3px var(--color-focus);
 }
 .input[aria-invalid='true'] { border-color: var(--color-danger); }
+/* Multi-line input: <textarea class="input" rows="..."> */
+textarea.input { min-height: 8rem; resize: vertical; line-height: var(--leading-reading); }
 
 /* Search: wrap the input in .search-field for a theme-aware magnifier icon. */
 .search-field { position: relative; }

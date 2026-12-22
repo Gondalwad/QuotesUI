@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, describeLoginError } from '../auth/auth.service';
 
@@ -18,6 +18,7 @@ const MAX_EMAIL_LENGTH = 254;
 export class LoginComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   // NonNullableFormBuilder: reset() goes back to '' (not null), so the
@@ -56,7 +57,7 @@ export class LoginComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => this.router.navigateByUrl('/'),
+        next: () => this.router.navigateByUrl(this.returnUrl()),
         error: (err: HttpErrorResponse) => {
           this.error.set(describeLoginError(err));
           if (err.status === 401) {
@@ -64,6 +65,14 @@ export class LoginComponent {
           }
         },
       });
+  }
+
+  // Where authGuard sent the user from (?returnUrl=/quotes/new), else home.
+  // Only paths inside this app are accepted ("/x", not "//evil.com"), so a
+  // crafted link cannot send the user to another site after sign-in.
+  private returnUrl(): string {
+    const url = this.route.snapshot.queryParamMap.get('returnUrl');
+    return url?.startsWith('/') && !url.startsWith('//') ? url : '/';
   }
 
   protected logout(): void {
