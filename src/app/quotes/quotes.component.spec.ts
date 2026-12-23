@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { QuotesComponent, RANDOM_ROW_MAX } from './quotes.component';
+import { QuotesComponent, RANDOM_ROW_MAX, SEARCH_DEBOUNCE_MS } from './quotes.component';
 
 // Responses below exist only in these tests, to drive the component's states.
 describe('QuotesComponent', () => {
@@ -31,7 +31,7 @@ describe('QuotesComponent', () => {
 
   const list = () => http.expectOne((r) => r.url === '/api/quotes');
 
-  it('loads 10 quotes from the random landing row and filters by author or text', () => {
+  it('loads 10 quotes from the random landing row without a search', () => {
     const req = list();
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.get('size')).toBe('10');
@@ -42,8 +42,130 @@ describe('QuotesComponent', () => {
       { id: 3, author: 'Linus', text: 'Third' },
     ]);
     expect(component.listLoading()).toBe(false);
-    component.searchTerm.set('ADA');
-    expect(component.filteredQuotes().map((q) => q.id)).toEqual([1, 2]);
+    expect(req.request.params.has('search')).toBe(false); // browsing sends no search
+  });
+
+  describe('server-side search', () => {
+    afterEach(() => vi.useRealTimers());
+
+    // Type into the box, then let the debounce run out.
+    function typeAndWait(value: string): void {
+      component.onSearchInput(value);
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    }
+
+    it('waits for a pause in typing, then searches all quotes from the first result', () => {
+      vi.useFakeTimers();
+      list().flush(quotesFrom(1, 10));
+
+      component.onSearchInput('ad');
+      component.onSearchInput('ada');
+      expect(component.searchPending()).toBe(true);
+      http.expectNone((r) => r.params.has('search')); // still debouncing
+
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      const req = list();
+      expect(req.request.params.get('search')).toBe('ada');
+      expect(req.request.params.get('page')).toBe('1');
+      expect(req.request.params.get('size')).toBe('10');
+      req.flush([{ id: 5, author: 'Ada', text: 'x' }]);
+
+      expect(component.searchPending()).toBe(false);
+      expect(component.isSearching()).toBe(true);
+      expect(component.quotes().map((q) => q.id)).toEqual([5]);
+      expect(component.hasNextPage()).toBe(false); // a short page is the last one
+    });
+
+    it('trims the term and ignores a change that is only whitespace', () => {
+      vi.useFakeTimers();
+      list().flush(quotesFrom(1, 10));
+
+      typeAndWait('  love ');
+      list().flush(quotesFrom(1, 10));
+      expect(component.activeSearch()).toBe('love');
+
+      typeAndWait('love   ');
+      http.expectNone('/api/quotes');
+    });
+
+    it('searches at once on Enter and cancels the older search', () => {
+      list().flush(quotesFrom(1, 10));
+
+      component.applySearch('hope');
+      const first = list();
+      component.applySearch('hope and faith');
+      expect(first.cancelled).toBe(true); // switchMap dropped the stale search
+      const second = list();
+      expect(second.request.params.get('search')).toBe('hope and faith');
+    });
+
+    it('pages through results with the search kept on each request', () => {
+      list().flush(quotesFrom(1, 10));
+      component.applySearch('ada');
+      list().flush(quotesFrom(100, 10));
+      expect(component.hasNextPage()).toBe(true);
+
+      component.next();
+      const page2 = list();
+      expect(page2.request.params.get('search')).toBe('ada');
+      expect(page2.request.params.get('page')).toBe('2');
+      page2.flush(quotesFrom(200, 3));
+
+      expect(component.offset()).toBe(10);
+      expect(component.quotes().length).toBe(3); // not refilled to 10
+      expect(component.hasNextPage()).toBe(false);
+    });
+
+    it('steps back when the results end exactly on a full page', () => {
+      list().flush(quotesFrom(1, 10));
+      component.applySearch('ada');
+      list().flush(quotesFrom(100, 10));
+      component.next();
+      list().flush([]); // exactly 10 results in total
+
+      const back = list();
+      expect(back.request.params.get('page')).toBe('1');
+      back.flush(quotesFrom(100, 10));
+      expect(component.offset()).toBe(0);
+      expect(component.hasNextPage()).toBe(false);
+    });
+
+    it('shows no matches as an empty result, not an error', () => {
+      list().flush(quotesFrom(1, 10));
+      component.applySearch('zzzz');
+      list().flush([]);
+
+      expect(component.quotes()).toEqual([]);
+      expect(component.listError()).toBeNull();
+      expect(component.isSearching()).toBe(true);
+    });
+
+    it('retries the failed search, not the old browse page', () => {
+      list().flush(quotesFrom(1, 10));
+      component.applySearch('ada');
+      list().flush(null, { status: 500, statusText: 'Server Error' });
+      expect(component.listError()).toContain('500');
+
+      component.retry();
+      expect(list().request.params.get('search')).toBe('ada');
+    });
+
+    it('returns to the browse position when the search is cleared', () => {
+      list().flush(quotesFrom(1, 10));
+      component.next();
+      list().flush(quotesFrom(11, 10));
+
+      component.applySearch('ada');
+      list().flush(quotesFrom(100, 10));
+
+      component.applySearch('');
+      const req = list();
+      expect(req.request.params.has('search')).toBe(false);
+      expect(req.request.params.get('page')).toBe('2');
+      req.flush(quotesFrom(11, 10));
+      expect(component.isSearching()).toBe(false);
+      expect(component.offset()).toBe(10);
+    });
   });
 
   it('treats an empty page as empty, not as an error', () => {

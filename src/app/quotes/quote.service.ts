@@ -12,9 +12,16 @@ export class QuoteService {
   // CORS headers.
   private readonly baseUrl = '/api/quotes';
 
-  // GET /api/quotes?page=&size= -> JSON array ([] past the last page).
-  getQuotes(page = 1, size = 10): Observable<Quote[]> {
-    const params = new HttpParams().set('page', page).set('size', size);
+  // GET /api/quotes?search=&page=&size= -> JSON array ([] past the last page).
+  // search (optional): case-insensitive "contains" match on author OR text,
+  // applied before paging, ordered by id. %, _ and [ match literally. The
+  // API treats a blank term as "no filter", so it is left out of the URL.
+  getQuotes(page = 1, size = 10, search = ''): Observable<Quote[]> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    const term = search.trim();
+    if (term) {
+      params = params.set('search', term);
+    }
     return this.http.get<Quote[]>(this.baseUrl, { params });
   }
 

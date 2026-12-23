@@ -9,7 +9,7 @@ describe('AuthService and authInterceptor', () => {
   let http: HttpTestingController;
   let client: HttpClient;
   let auth: AuthService;
-
+  // Mock timers for token expiration tests.
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
@@ -21,25 +21,25 @@ describe('AuthService and authInterceptor', () => {
     client = TestBed.inject(HttpClient);
     auth = TestBed.inject(AuthService);
   });
-
+  // Clean up after each test.
   afterEach(() => {
     http.verify();
     auth.logout();
     vi.useRealTimers();
   });
-
+  // Helper function to sign in with a mock token.
   function signIn(token = 'token-1', expiresIn = 900): void {
     auth.login({ email: 'reader@example.com', password: 'secret' }).subscribe();
     const req = http.expectOne('/api/auth/login');
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush({ access_token: token, refresh_token: 'r', expires_in: expiresIn });
   }
-
+  // Tests start here.
   it('sends no token before sign-in', () => {
     client.get('/api/quotes').subscribe();
     expect(http.expectOne('/api/quotes').request.headers.has('Authorization')).toBe(false);
   });
-
+  // Test that the token is not sent before sign-in.
   it('attaches the Bearer token to QuotesAPI requests only', () => {
     signIn();
     expect(auth.isAuthenticated()).toBe(true);
@@ -49,13 +49,13 @@ describe('AuthService and authInterceptor', () => {
     expect(http.expectOne('/api/collections').request.headers.get('Authorization')).toBe(
       'Bearer token-1',
     );
-
+    // The token should not be sent to external URLs.
     client.get('https://example.com/data').subscribe();
     expect(http.expectOne('https://example.com/data').request.headers.has('Authorization')).toBe(
       false,
     );
   });
-
+  // Test that the session ends when the API rejects the token with 401.
   it('ends the session as expired when the API rejects the token with 401', () => {
     signIn();
     client.get('/api/collections').subscribe({ error: () => undefined });
@@ -64,7 +64,7 @@ describe('AuthService and authInterceptor', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(auth.sessionExpired()).toBe(true);
   });
-
+  // Test that the session expires when the token lifetime ends.
   it('expires the session when the token lifetime ends', () => {
     vi.useFakeTimers();
     signIn('token-1', 60);
@@ -74,6 +74,7 @@ describe('AuthService and authInterceptor', () => {
     expect(auth.sessionExpired()).toBe(true);
   });
 
+  // Test that logout clears the session without marking it expired.
   it('logout clears the session without marking it expired', () => {
     signIn();
     auth.logout();

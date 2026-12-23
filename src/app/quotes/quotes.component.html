@@ -14,15 +14,29 @@
     <section #listTop class="stack list-section" aria-label="Quote list">
       <div class="field search-field">
         <label class="sr-only" for="quote-search">Search quotes</label>
+        <!--
+          Typing searches after a short pause (see SEARCH_DEBOUNCE_MS);
+          Enter searches at once. The API searches every quote, not only
+          the ones on screen.
+        -->
         <input
           #search
           id="quote-search"
           class="input"
           type="search"
-          placeholder="Search this page by author or text"
+          placeholder="Search all quotes by author or text"
+          aria-describedby="quote-search-status"
           [value]="searchTerm()"
-          (input)="searchTerm.set(search.value)"
+          (input)="onSearchInput(search.value)"
+          (keydown.enter)="applySearch(search.value)"
         />
+        <span class="help-text" id="quote-search-status" aria-live="polite">
+          @if (searchPending()) {
+            Searching…
+          } @else if (isSearching()) {
+            Showing quotes that match “{{ activeSearch() }}”. Clear the box to browse all.
+          }
+        </span>
       </div>
 
       <!--
@@ -46,7 +60,12 @@
         <div class="state state--error" role="alert">
           <p class="state__title">Couldn't load quotes</p>
           <p>{{ message }}</p>
-          <button type="button" class="btn btn--secondary" (click)="loadAt(offset())">Try again</button>
+          <button type="button" class="btn btn--secondary" (click)="retry()">Try again</button>
+        </div>
+      } @else if (quotes().length === 0 && isSearching()) {
+        <div class="state">
+          <p class="state__title">No matches</p>
+          <p>No quote's author or text contains “{{ activeSearch() }}”. Try another word.</p>
         </div>
       } @else if (quotes().length === 0) {
         <div class="state">
@@ -71,7 +90,7 @@
             "quote-enter" to each new <li> so it fades in. The keyframes are in
             quotes.component.css.
           -->
-          @for (quote of filteredQuotes(); track quote.id) {
+          @for (quote of quotes(); track quote.id) {
             <li animate.enter="quote-enter">
               <button
                 type="button"
@@ -85,11 +104,6 @@
                   <span class="quote__author">{{ quote.author }}</span>
                 </span>
               </button>
-            </li>
-          } @empty {
-            <li class="state">
-              <p class="state__title">No matches</p>
-              <p>Nothing on this page matches “{{ searchTerm() }}”.</p>
             </li>
           }
         </ul>
@@ -105,7 +119,13 @@
           ← Previous
         </button>
         <span class="badge badge--neutral" aria-live="polite">
-          @if (quotes().length) { Quotes {{ offset() + 1 }}–{{ offset() + quotes().length }} } @else { No quotes }
+          @if (!quotes().length) {
+            No quotes
+          } @else if (isSearching()) {
+            Results {{ offset() + 1 }}–{{ offset() + quotes().length }}
+          } @else {
+            Quotes {{ offset() + 1 }}–{{ offset() + quotes().length }}
+          }
         </span>
         <button
           type="button"
