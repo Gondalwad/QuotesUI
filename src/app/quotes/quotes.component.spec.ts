@@ -144,7 +144,7 @@ describe('QuotesComponent', () => {
       list().flush(quotesFrom(1, 10));
       component.applySearch('ada');
       list().flush(null, { status: 500, statusText: 'Server Error' });
-      expect(component.listError()).toContain('500');
+      expect(component.listError()).toBe('The server ran into a problem. Please try again in a moment.');
 
       component.retry();
       expect(list().request.params.get('search')).toBe('ada');
@@ -177,7 +177,7 @@ describe('QuotesComponent', () => {
 
   it('reports a list failure in listError', () => {
     list().flush(null, { status: 500, statusText: 'Server Error' });
-    expect(component.listError()).toContain('500');
+    expect(component.listError()).toBe('The server ran into a problem. Please try again in a moment.');
     expect(component.listLoading()).toBe(false);
   });
 

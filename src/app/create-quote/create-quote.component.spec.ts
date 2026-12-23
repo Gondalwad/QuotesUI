@@ -4,9 +4,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { authGuard } from '../auth/auth.guard';
-import { authInterceptor } from '../auth/auth.interceptor';
+import { apiInterceptors } from '../core/http';
 import { AuthService } from '../auth/auth.service';
 import { CreateQuoteComponent } from './create-quote.component';
+
+// The ValidationProblemDetails shape QuotesApi sends (verified by the
+// backend characterization tests).
+function validationProblem(errors: Record<string, string[]>) {
+  return {
+    type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1',
+    title: 'One or more validation errors occurred.',
+    status: 400,
+    errors,
+  };
+}
 
 // Tokens and responses below exist only in these tests.
 describe('CreateQuoteComponent (Signal Forms)', () => {
@@ -21,7 +32,7 @@ describe('CreateQuoteComponent (Signal Forms)', () => {
           { path: 'quotes/new', component: CreateQuoteComponent, canActivate: [authGuard] },
           { path: 'login', children: [] },
         ]),
-        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClient(withInterceptors(apiInterceptors)),
         provideHttpClientTesting(),
       ],
     });
@@ -172,18 +183,58 @@ describe('CreateQuoteComponent (Signal Forms)', () => {
     await fillAndSubmit();
     http
       .expectOne('/api/quotes')
-      .flush(
-        { errors: { text: ['Quote text is required.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      .flush(validationProblem({ text: ['Quote text is required.'] }), {
+        status: 400,
+        statusText: 'Bad Request',
+      });
     await settle();
 
     expect(el('#text-error')!.textContent).toContain('Quote text is required.');
     expect(el('#text')!.getAttribute('aria-invalid')).toBe('true');
+    expect(el('[role="alert"]')!.textContent).toContain('Please fix the highlighted fields.');
     expect(document.activeElement).toBe(el('#text'));
 
     type('text', 'Hello again');
     expect(el('#text-error')).toBeNull();
+  });
+
+  it('keeps 400 messages for fields the form does not have, and maps PascalCase keys', async () => {
+    await fillAndSubmit();
+    http
+      .expectOne('/api/quotes')
+      .flush(
+        validationProblem({ Author: ['Author is taken.'], source: ['Source is required.'] }),
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await settle();
+
+    expect(el('#author-error')!.textContent).toContain('Author is taken.');
+    const alert = el('[role="alert"]')!.textContent!;
+    expect(alert).toContain('Please fix the highlighted fields.');
+    expect(alert).toContain('Source is required.');
+  });
+
+  it('shows the server messages when a 400 has no field this form knows', async () => {
+    await fillAndSubmit();
+    http
+      .expectOne('/api/quotes')
+      .flush(validationProblem({ source: ['Source is required.'] }), {
+        status: 400,
+        statusText: 'Bad Request',
+      });
+    await settle();
+
+    expect(el('[role="alert"]')!.textContent).toContain('Source is required.');
+    expect(el('#author-error')).toBeNull();
+  });
+
+  it('shows a readable message when the API is unreachable', async () => {
+    await fillAndSubmit();
+    http.expectOne('/api/quotes').error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+
+    expect(el('[role="alert"]')!.textContent).toContain('Cannot reach the Quotes API');
+    expect(author().value()).toBe('Ada');
   });
 
   it('on 403, shows a permission message and keeps the input for a retry', async () => {

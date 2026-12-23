@@ -1,6 +1,7 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { toAppError } from '../core/http/app-error';
 import { AuthSession, LoginRequest, LoginResponse } from './auth.model';
 
 // Holds the signed-in user's access token in memory only.
@@ -86,22 +87,20 @@ export class AuthService {
   }
 }
 
-// A readable message for a failed POST /api/auth/login.
-export function describeLoginError(err: HttpErrorResponse): string {
-  if (err.status === 0) {
-    return 'Cannot reach the Quotes API. Is it running on localhost:5000?';
+// A readable message for a failed POST /api/auth/login. Only the cases
+// where sign-in needs different wording; the rest use AppError's message.
+export function describeLoginError(err: unknown): string {
+  const error = toAppError(err);
+  switch (error.kind) {
+    // 401 has no body. It means an unknown email or a wrong password; the
+    // message does not say which, so it cannot be used to find accounts.
+    case 'unauthorized':
+      return 'Incorrect email or password.';
+    case 'server':
+      return 'The server could not sign you in right now. Please try again in a moment.';
+    default:
+      // network; 400 with a JSON-string body such as "Email and password
+      // are required." (AppError uses that string as its message).
+      return error.message;
   }
-  // 401 has no body. It means an unknown email or a wrong password; the
-  // message does not say which, so it cannot be used to find accounts.
-  if (err.status === 401) {
-    return 'Incorrect email or password.';
-  }
-  // 400 body is a JSON string, for example "Email and password are required."
-  if (err.status === 400) {
-    return typeof err.error === 'string' ? err.error : 'Please check your email and password.';
-  }
-  if (err.status >= 500) {
-    return 'The server could not sign you in right now. Please try again in a moment.';
-  }
-  return `Sign-in failed (HTTP ${err.status}).`;
 }

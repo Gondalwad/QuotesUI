@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -14,7 +13,8 @@ import {
 } from 'rxjs';
 import { QuoteDetailComponent } from '../quote-detail/quote-detail.component';
 import { Quote } from './quote.model';
-import { QuoteService, describeHttpError } from './quote.service';
+import { toAppError } from '../core/http/app-error';
+import { QuoteService } from './quote.service';
 
 // Outcome of one request, so stale requests never touch the signals.
 type Result<T> = { data: T; error: null } | { data: null; error: string };
@@ -121,8 +121,8 @@ export class QuotesComponent {
         switchMap((query) =>
           this.loadRange(query).pipe(
             map((data): Result<Range> => ({ data, error: null })),
-            catchError((err: HttpErrorResponse) =>
-              of<Result<Range>>({ data: null, error: describeHttpError(err) }),
+            catchError((err: unknown) =>
+              of<Result<Range>>({ data: null, error: toAppError(err).message }),
             ),
           ),
         ),
@@ -159,14 +159,17 @@ export class QuotesComponent {
         switchMap((request) =>
           this.loadDetail(request).pipe(
             map((data): Result<Quote | null> => ({ data: data ?? null, error: null })),
-            catchError((err: HttpErrorResponse) =>
+            catchError((err: unknown) => {
               // 404 is the empty case (no such quote), not a failure.
-              of<Result<Quote | null>>(
-                err.status === 404
+              // toAppError is a no-op for errors already mapped by
+              // errorInterceptor, and also covers non-HTTP errors.
+              const error = toAppError(err);
+              return of<Result<Quote | null>>(
+                error.kind === 'not-found'
                   ? { data: null, error: null }
-                  : { data: null, error: describeHttpError(err) },
-              ),
-            ),
+                  : { data: null, error: error.message },
+              );
+            }),
           ),
         ),
         takeUntilDestroyed(),

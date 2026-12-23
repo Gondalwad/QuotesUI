@@ -1,10 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, describeLoginError } from '../auth/auth.service';
+import { toAppError } from '../core/http/app-error';
 
 // Same limit the API uses for email addresses.
 const MAX_EMAIL_LENGTH = 254;
@@ -58,9 +58,9 @@ export class LoginComponent {
       )
       .subscribe({
         next: () => this.router.navigateByUrl(this.returnUrl()),
-        error: (err: HttpErrorResponse) => {
+        error: (err: unknown) => {
           this.error.set(describeLoginError(err));
-          if (err.status === 401) {
+          if (toAppError(err).kind === 'unauthorized') {
             this.form.controls.password.reset();
           }
         },

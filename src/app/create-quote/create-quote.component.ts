@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -14,6 +13,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { AppError, toAppError } from '../core/http/app-error';
 import { AUTHOR_MAX_LENGTH, CreateQuoteRequest, Quote } from '../quotes/quote.model';
 import { QuoteService } from '../quotes/quote.service';
 
@@ -118,53 +118,66 @@ export class CreateQuoteComponent {
       this.quoteForm.author().focusBoundControl();
       return undefined;
     } catch (err) {
-      return this.handleError(err as HttpErrorResponse);
+      // errorInterceptor already made it an AppError; toAppError is a no-op
+      // then, and also covers anything else that was thrown.
+      return this.handleError(toAppError(err));
     }
   }
 
-  private handleError(err: HttpErrorResponse): TreeValidationResult {
-    switch (err.status) {
-      case 400: {
-        // ValidationProblem: { errors: { author: ["..."], text: ["..."] } }.
+  private handleError(error: AppError): TreeValidationResult {
+    switch (error.kind) {
+      case 'validation': {
+        // ValidationProblemDetails: { errors: { author: ["..."], text: ["..."] } }.
         // Returned errors are attached to their fields by submit() and are
         // cleared automatically when that field's value changes.
-        const serverErrors = (err.error?.errors ?? {}) as Partial<Record<Field, string[]>>;
-      
-        const fieldErrors = FIELDS.filter((name) => serverErrors[name]?.[0]).map((name) => ({
-          fieldTree: this.quoteForm[name],
-          kind: 'server',
-          message: serverErrors[name]![0],
-        })) ;
-        
+        const fieldErrors = FIELDS.filter((name) => error.fieldErrors[name]?.length).map(
+          (name) => ({
+            fieldTree: this.quoteForm[name],
+            kind: 'server',
+            // message: error.fieldErrors[name]![0], // old
+            message: error.fieldErrors[name]!.join(' '), // fix - I made. Day 15 - Piece 1
+          }),
+        );
+        // Errors for fields this form does not have are shown at the top,
+        // so a new server rule is never silently dropped.
+        const otherMessages = error.messagesExcept(FIELDS);
+
         // If there are no field-specific errors, show a general error message.
         if (fieldErrors.length === 0) {
-          this.error.set('Unable to save the quote. Please check your input.');
+          this.error.set(
+            otherMessages.length
+              ? otherMessages.join(' ')
+              : 'Unable to save the quote. Please check your input.',
+          );
           return undefined;
         }
-        
-        this.error.set('Please fix the highlighted fields.');
-        fieldErrors[0]?.fieldTree().focusBoundControl();
+
+        this.error.set(['Please fix the highlighted fields.', ...otherMessages].join(' '));
+        fieldErrors[0].fieldTree().focusBoundControl();
         return fieldErrors;
       }
-      case 401:
+      case 'bad-request':
+        // A 400 without field errors (plain-string or empty body).
+        this.error.set('Unable to save the quote. Please check your input.');
+        return undefined;
+      case 'unauthorized':
         // The token was rejected (expired or invalid). authInterceptor has
         // already ended the session; sign in again and come back here.
         this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
         return undefined;
-      case 403:
+      case 'forbidden':
         this.error.set('Your account is not allowed to add quotes.');
         return undefined;
-      case 0:
-        this.error.set('Cannot reach the Quotes API. Is it running on localhost:5000?');
-        return undefined;
-      default:
+      case 'server':
         // Kept out of the field tree on purpose: a form-level submission
         // error would make the form invalid and block "try again".
-        this.error.set(
-          err.status >= 500
-            ? 'The server could not save your quote. Please try again in a moment.'
-            : `Saving failed (HTTP ${err.status}).`,
-        );
+        // POSTs are never retried automatically (it could save twice), so
+        // the user decides whether to try again.
+        this.error.set('The server could not save your quote. Please try again in a moment.');
+        return undefined;
+      default:
+        // network, not-found, conflict, unknown: AppError's own message.
+        this.error.set(error.message);
         return undefined;
     }
   }

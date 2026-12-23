@@ -1,8 +1,11 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { CreateQuoteRequest, Quote } from './quote.model';
 
+// Failed calls error with an AppError (core/http): errorInterceptor maps
+// every HttpErrorResponse, after retryInterceptor has retried transient GET
+// failures.
 @Injectable({ providedIn: 'root' })
 export class QuoteService {
   private readonly http = inject(HttpClient);
@@ -35,17 +38,4 @@ export class QuoteService {
   createQuote(request: CreateQuoteRequest): Observable<Quote> {
     return this.http.post<Quote>(this.baseUrl, request);
   }
-}
-
-// A readable message for a failed request.
-export function describeHttpError(err: HttpErrorResponse): string {
-  if (err.status === 0) {
-    return 'Cannot reach the Quotes API. Is it running on localhost:5000?';
-  }
-  // 400 ValidationProblem: { errors: { page: ["..."], size: ["..."] } }
-  const errors = err.error?.errors as Record<string, string[]> | undefined;
-  if (err.status === 400 && errors) {
-    return Object.values(errors).flat().join(' ');
-  }
-  return `The Quotes API returned an error (HTTP ${err.status}).`;
 }
