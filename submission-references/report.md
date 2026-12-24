@@ -148,3 +148,54 @@ Section 6 handled a bad id such as `/quotes/abc`, but other malformed quote URLs
 - For URLs the router cannot parse, the address bar shows the encoded form, e.g. `/quotes/50%25`.
 - The dev server itself answers 500 to a direct request for `/quotes/50%` or `/quotes/%E0%A4%A`, before the app loads. Those two were checked by changing the URL inside the running app. A production host may also refuse them.
 - Unknown URLs outside `/quotes/`, such as `/unknown`, still redirect to the list.
+
+## 8. State management with QuotesStore (2026-12-24)
+
+The state of the quotes list moved out of `QuotesComponent` into a new service, `QuotesStore`, built with Angular signals and `computed()`. The UI behaves as before. No NgRx or other package was added, and the backend was not modified.
+
+### Who does what
+
+| Part | Responsibility |
+|---|---|
+| `QuoteService` (unchanged) | HTTP calls only. |
+| `QuotesStore` (new) | List state: quotes, loading, error, paging and search. Decides when to call `QuoteService`. |
+| `QuotesComponent` | View only: scrolling, the details outlet, and shuffle. |
+
+- **Signals:** `quotes`, `loading`, `error`, `offset`, `searchTerm`, `activeSearch`. The writable versions are private, so components can only read them.
+- **Computed:** `searchPending`, `isSearching`, `hasNextPage`.
+- **Methods:** `next`, `previous`, `loadAt`, `retry`, `onSearchInput`, `applySearch`.
+- **Concurrent updates:** every list request goes through one RxJS `switchMap`. A newer request cancels the older one, so an old response can never replace a newer one.
+
+### Modified files
+
+| File | Change |
+|---|---|
+| `src/app/quotes/quotes.store.ts` | New. The list state and request logic, moved from the component. |
+| `src/app/quotes/quotes.store.spec.ts` | New. The existing list tests, moved here, plus new error and concurrency tests. |
+| `src/app/quotes/quotes.component.ts` | List state removed; provides and uses `QuotesStore`. |
+| `src/app/quotes/quotes.component.html` | Reads list state from `store`. No visual change. |
+| `src/app/quotes/quotes.component.spec.ts` | Keeps the shuffle tests; new tests for what the page shows. |
+
+### Tests
+
+| Case | Covered by |
+|---|---|
+| Loading | Set while a request runs; old quotes stay on screen; skeletons on first load; dimmed list while paging. |
+| Error | Message set and list cleared; "Try again" repeats the failed request; one failed page fails the whole range. |
+| Empty response | Empty list and empty search are not errors, and each has its own message. |
+| Concurrent updates | Latest of several quick requests wins; a two-page range is cancelled as a whole; search replaces paging; leaving the page cancels the request. |
+
+### Commands
+
+```bash
+npx ng build                 # succeeded
+npx ng test --watch=false    # 7 files, 107 tests passed (98 before this change)
+```
+
+The app was also checked in headless Chrome against the hosted API, with GET requests only: paging, search, empty search, clearing the search, API unreachable then "Try again", opening a quote, and shuffle.
+
+### Assumptions
+
+1. **One store per visit.** `QuotesComponent` provides the store instead of `providedIn: 'root'`. A shared store would keep the old list after leaving the page, which would change today's behaviour (a new random position on each visit).
+2. **Shuffle stays in the component.** It does not change the list; it picks a quote and navigates to it.
+3. **Quote details stay in `QuoteDetailComponent`,** because the request was about list state.
