@@ -1,17 +1,20 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   Observable,
   Subject,
   catchError,
   debounceTime,
+  filter,
+  finalize,
   forkJoin,
   map,
   of,
   switchMap,
+  takeUntil,
   tap,
 } from 'rxjs';
-import { QuoteDetailComponent } from '../quote-detail/quote-detail.component';
 import { Quote } from './quote.model';
 import { toAppError } from '../core/http/app-error';
 import { QuoteService } from './quote.service';
@@ -38,9 +41,6 @@ interface ListQuery {
 // "wisdom" sends one request instead of six. Enter searches at once.
 export const SEARCH_DEBOUNCE_MS = 300;
 
-// What the details panel should load: a chosen quote, or a random one.
-type DetailRequest = { kind: 'id'; id: number } | { kind: 'random' };
-
 // Approximate number of rows in the Quotes table. Random rows are drawn
 // uniformly from 1..RANDOM_ROW_MAX, so two draws repeat with a chance of
 // about 1 in 39,000. Nothing is stored to avoid repeats.
@@ -53,12 +53,13 @@ export function randomRow(): number {
 
 @Component({
   selector: 'app-quotes',
-  imports: [QuoteDetailComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './quotes.component.html',
   styleUrl: './quotes.component.css',
 })
 export class QuotesComponent {
   private readonly quoteService = inject(QuoteService);
+  private readonly router = inject(Router);
 
   // viewChild() is a signal that holds the element marked #listTop in the
   // template (undefined until Angular has rendered it). We only use it to
@@ -82,11 +83,14 @@ export class QuotesComponent {
   private browseOffset = 0;
   private lastQuery: ListQuery = { offset: 0, search: '' };
 
-  // Details state.
-  readonly selectedId = signal<number | null>(null);
-  readonly selectedQuote = signal<Quote | null>(null);
-  readonly detailLoading = signal(false);
-  readonly detailError = signal<string | null>(null);
+  // Details live in the child route quotes/:id, so the URL decides which
+  // quote is open. True while that route is active; the template's
+  // <router-outlet> sets it.
+  readonly hasDetail = signal(false);
+
+  // Shuffle state.
+  readonly shuffling = signal(false);
+  readonly shuffleError = signal<string | null>(null);
 
   // Derived from both search signals: true while the box holds a term the
   // list has not been loaded for yet (debounce pending).
@@ -95,18 +99,9 @@ export class QuotesComponent {
 
   readonly hasNextPage = computed(() => !this.isLastRange() && this.quotes().length > 0);
 
-  // Show the details panel once anything was selected or shuffled.
-  readonly hasDetail = computed(
-    () =>
-      this.selectedId() !== null ||
-      this.detailLoading() ||
-      this.detailError() !== null ||
-      this.selectedQuote() !== null,
-  );
-
   private readonly query$ = new Subject<ListQuery>();
   private readonly searchInput$ = new Subject<string>();
-  private readonly detail$ = new Subject<DetailRequest>();
+  private readonly shuffle$ = new Subject<void>();
 
   constructor() {
     // switchMap cancels the in-flight request when a new query arrives (new
@@ -146,41 +141,37 @@ export class QuotesComponent {
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed())
       .subscribe((term) => this.applySearch(term));
 
-    // Selecting or shuffling quickly: switchMap unsubscribes from (and
-    // HttpClient aborts) the previous details request, so an older, slower
-    // response can never overwrite the latest one.
-    this.detail$
+    // Shuffle: read one random row, then open that quote's route. The latest
+    // action wins: switchMap drops an older shuffle, and takeUntil drops it
+    // when the user navigates (e.g. picks a quote) before it answers.
+    this.shuffle$
       .pipe(
-        tap(() => {
-          this.detailLoading.set(true);
-          this.detailError.set(null);
-          this.selectedQuote.set(null);
+        switchMap(() => {
+          this.shuffling.set(true);
+          this.shuffleError.set(null);
+          // page=n&size=1 returns exactly row n, so gaps in ids never matter.
+          return this.quoteService.getQuotes(randomRow(), 1).pipe(
+            map(
+              ([quote]): Result<Quote> =>
+                quote
+                  ? { data: quote, error: null }
+                  : { data: null, error: 'No quote came up. Please shuffle again.' },
+            ),
+            catchError((err: unknown) =>
+              of<Result<Quote>>({ data: null, error: toAppError(err).message }),
+            ),
+            takeUntil(this.router.events.pipe(filter((e) => e instanceof NavigationStart))),
+            finalize(() => this.shuffling.set(false)),
+          );
         }),
-        switchMap((request) =>
-          this.loadDetail(request).pipe(
-            map((data): Result<Quote | null> => ({ data: data ?? null, error: null })),
-            catchError((err: unknown) => {
-              // 404 is the empty case (no such quote), not a failure.
-              // toAppError is a no-op for errors already mapped by
-              // errorInterceptor, and also covers non-HTTP errors.
-              const error = toAppError(err);
-              return of<Result<Quote | null>>(
-                error.kind === 'not-found'
-                  ? { data: null, error: null }
-                  : { data: null, error: error.message },
-              );
-            }),
-          ),
-        ),
         takeUntilDestroyed(),
       )
       .subscribe((result) => {
-        this.selectedQuote.set(result.data);
         if (result.data) {
-          this.selectedId.set(result.data.id); // highlights it if it is in the list
+          this.router.navigate(['/quotes', result.data.id]);
+        } else {
+          this.shuffleError.set(result.error);
         }
-        this.detailError.set(result.error);
-        this.detailLoading.set(false);
       });
 
     // Logging only: never writes to a signal.
@@ -253,22 +244,9 @@ export class QuotesComponent {
     element.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }
 
-  select(id: number): void {
-    this.selectedId.set(id);
-    this.detail$.next({ kind: 'id', id });
-  }
-
-  // Show a random quote from the whole table in the details panel.
+  // Open a random quote from the whole table.
   shuffle(): void {
-    this.detail$.next({ kind: 'random' });
-  }
-
-  private loadDetail(request: DetailRequest): Observable<Quote | null> {
-    if (request.kind === 'id') {
-      return this.quoteService.getQuote(request.id);
-    }
-    // page=n&size=1 returns exactly row n, so gaps in ids never matter.
-    return this.quoteService.getQuotes(randomRow(), 1).pipe(map((quotes) => quotes[0] ?? null));
+    this.shuffle$.next();
   }
 
   // 10 quotes from `offset`. Browsing: if the table ends before 10 rows, the

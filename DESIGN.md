@@ -124,7 +124,7 @@ No component CSS is needed:
 ## 6. Accessibility checklist
 
 - One `:focus-visible` ring, defined in `base.css`. Never remove outlines.
-- Interactive rows are real `<button>` elements with `aria-pressed` for selection.
+- Interactive rows are real links (`<a routerLink>`) with `aria-current` for the open one, or `<button>` elements with `aria-pressed`.
 - Use `role="alert"` on errors and `aria-busy` on loading regions. Put `aria-live` on content that changes.
 - Touch targets are at least 40px. Motion is disabled under `prefers-reduced-motion`.
 - Check any new color pair for 4.5:1 contrast (3:1 for borders and large text).

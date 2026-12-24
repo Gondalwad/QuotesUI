@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { Router, provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { QuotesComponent, RANDOM_ROW_MAX, SEARCH_DEBOUNCE_MS } from './quotes.component';
 
@@ -18,7 +19,7 @@ describe('QuotesComponent', () => {
     pickRow(1);
     TestBed.configureTestingModule({
       imports: [QuotesComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     component = TestBed.createComponent(QuotesComponent).componentInstance;
@@ -181,33 +182,6 @@ describe('QuotesComponent', () => {
     expect(component.listLoading()).toBe(false);
   });
 
-  it('treats a 404 details response as not found, not as an error', () => {
-    list().flush([]);
-    component.select(42);
-    http.expectOne('/api/quotes/42').flush(null, { status: 404, statusText: 'Not Found' });
-    expect(component.selectedQuote()).toBeNull();
-    expect(component.detailError()).toBeNull();
-    expect(component.detailLoading()).toBe(false);
-  });
-
-  it('reports an unreachable API in detailError', () => {
-    list().flush([]);
-    component.select(1);
-    http.expectOne('/api/quotes/1').error(new ProgressEvent('error'), { status: 0 });
-    expect(component.detailError()).toContain('Cannot reach');
-  });
-
-  it('keeps only the last selected quote when selections overlap', () => {
-    list().flush([]);
-    component.select(1);
-    const first = http.expectOne('/api/quotes/1');
-    component.select(2);
-    expect(first.cancelled).toBe(true); // switchMap dropped the stale request
-    http.expectOne('/api/quotes/2').flush({ id: 2, author: 'Grace', text: 'Second' });
-    expect(component.selectedQuote()?.id).toBe(2);
-    expect(component.detailLoading()).toBe(false);
-  });
-
   it('keeps only the latest range when list requests overlap', () => {
     const first = list();
     expect(first.request.params.get('page')).toBe('1');
@@ -250,7 +224,7 @@ describe('QuotesComponent', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [QuotesComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     pickRow(12345); // rows 12345..12354 = pages 1235 (from its 5th row) and 1236
@@ -285,7 +259,8 @@ describe('QuotesComponent', () => {
     expect(component.hasNextPage()).toBe(false);
   });
 
-  it('shuffle reads one random row and the latest shuffle wins', () => {
+  it('shuffle opens one random quote and the latest shuffle wins', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     list().flush([]);
     pickRow(777);
     component.shuffle();
@@ -297,8 +272,20 @@ describe('QuotesComponent', () => {
     expect(first.cancelled).toBe(true);
     http.expectOne((r) => r.params.get('page') === '30001').flush(quotesFrom(30001, 1));
 
-    expect(component.selectedQuote()?.id).toBe(30001);
-    expect(component.selectedId()).toBe(30001);
-    expect(component.hasDetail()).toBe(true);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/quotes', 30001]);
+    expect(component.shuffling()).toBe(false);
+  });
+
+  it('reports a failed shuffle and does not navigate', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    list().flush([]);
+    component.shuffle();
+    http
+      .expectOne((r) => r.params.get('size') === '1')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(component.shuffleError()).toContain('The server ran into a problem');
+    expect(component.shuffling()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

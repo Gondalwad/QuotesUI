@@ -19,8 +19,17 @@
 
 .detail-skeleton { height: 1.4em; }
 
-/* In the mobile bottom sheet, size to content instead. */
+/* In the mobile bottom sheet, size to content instead. Only the card
+   scrolls, so the list page's shuffle button stays visible. (These :host
+   rules are here because the router creates this component, and the list's
+   scoped CSS does not reach it.) */
 @media (max-width: 899.98px) {
+  :host {
+    max-height: 50dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+  }
   .detail-card { min-height: 0; --card-padding: var(--space-5); }
 }
 

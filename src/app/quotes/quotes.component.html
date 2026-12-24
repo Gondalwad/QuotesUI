@@ -2,7 +2,7 @@
   <header class="page-header">
     <span class="page-header__eyebrow">Library</span>
     <h1>Quotes</h1>
-    <p class="page-header__lead">Words worth keeping. Browse the collection and pick one to read it in full.</p>
+    <p class="page-header__lead">Quotes are just unimaginable practical explaination of experiences...</p>
   </header>
 
   <div class="split">
@@ -92,18 +92,22 @@
           -->
           @for (quote of quotes(); track quote.id) {
             <li animate.enter="quote-enter">
-              <button
-                type="button"
+              <!--
+                A real link to quotes/:id, so it can be bookmarked or opened in
+                a new tab. routerLinkActive highlights the quote in the URL.
+              -->
+              <a
                 class="card card--interactive"
-                [class.card--selected]="quote.id === selectedId()"
-                [attr.aria-pressed]="quote.id === selectedId()"
-                (click)="select(quote.id)"
+                [routerLink]="['/quotes', quote.id]"
+                routerLinkActive="card--selected"
+                [ariaCurrentWhenActive]="true"
+                (click)="shuffleError.set(null)"
               >
                 <span class="quote">
                   <span class="quote__text">{{ quote.text }}</span>
                   <span class="quote__author">{{ quote.author }}</span>
                 </span>
-              </button>
+              </a>
             </li>
           }
         </ul>
@@ -139,13 +143,9 @@
     </section>
 
     <aside class="sticky-panel detail-slot" aria-label="Selected quote">
-      @if (hasDetail()) {
-        <app-quote-detail
-          [quote]="selectedQuote()"
-          [loading]="detailLoading()"
-          [error]="detailError()"
-        />
-      } @else {
+      <!-- quotes/:id renders here (QuoteDetailComponent, see app.routes.ts). -->
+      <router-outlet (activate)="hasDetail.set(true)" (deactivate)="hasDetail.set(false)" />
+      @if (!hasDetail()) {
         <div class="state detail-placeholder">
           <p class="state__title">Pick a quote</p>
           <p>Select any quote to read it here, or shuffle for a surprise.</p>
@@ -154,10 +154,14 @@
       <button
         type="button"
         class="btn btn--primary btn--block shuffle-btn"
+        [attr.aria-busy]="shuffling()"
         (click)="shuffle()"
       >
-        Shuffle a random quote
+        {{ shuffling() ? 'Shuffling…' : 'Shuffle a random quote' }}
       </button>
+      @if (shuffleError(); as message) {
+        <p class="alert alert--error" role="alert">{{ message }}</p>
+      }
     </aside>
   </div>
 </section>
