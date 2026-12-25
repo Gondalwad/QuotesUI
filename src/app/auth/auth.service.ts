@@ -2,7 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { toAppError } from '../core/http/app-error';
-import { AuthSession, LoginRequest, LoginResponse } from './auth.model';
+import {
+  AuthSession,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  RegisterResponse,
+} from './auth.model';
 
 // Holds the signed-in user's access token in memory only.
 //
@@ -14,6 +20,7 @@ import { AuthSession, LoginRequest, LoginResponse } from './auth.model';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly loginUrl = '/api/auth/login';
+  private readonly registerUrl = '/api/auth/register';
 
   // The one writable signal. Everything else is derived from it, so the
   // header, the login page and the interceptor can never disagree.
@@ -33,6 +40,12 @@ export class AuthService {
     return this.http
       .post<LoginResponse>(this.loginUrl, credentials)
       .pipe(map((response) => this.startSession(credentials.email, response)));
+  }
+
+  // POST /api/auth/register. Creates the account only; call login() after it
+  // to start a session.
+  register(credentials: RegisterRequest): Observable<RegisterResponse> {
+    return this.http.post<RegisterResponse>(this.registerUrl, credentials);
   }
 
   // The token to send, or null. A token past its expiry ends the session
@@ -101,6 +114,20 @@ export function describeLoginError(err: unknown): string {
     default:
       // network; 400 with a JSON-string body such as "Email and password
       // are required." (AppError uses that string as its message).
+      return error.message;
+  }
+}
+
+// A readable message for a failed POST /api/auth/register.
+export function describeRegisterError(err: unknown): string {
+  const error = toAppError(err);
+  switch (error.kind) {
+    case 'conflict':
+      return 'An account with this email already exists. Sign in instead, or use another email.';
+    case 'server':
+      return 'The server could not create your account right now. Please try again in a moment.';
+    default:
+      // network; 400 with a JSON-string body such as "Invalid email format."
       return error.message;
   }
 }
