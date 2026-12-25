@@ -10,9 +10,8 @@ import { CreateQuoteRequest, Quote } from './quote.model';
 export class QuoteService {
   private readonly http = inject(HttpClient);
 
-  // Relative URL: in development the Angular dev server proxies /api to
-  // http://localhost:5000 (see proxy.conf.json), because the API sends no
-  // CORS headers.
+  // Relative URL: the dev server proxies /api (proxy.conf.json); in
+  // production baseUrlInterceptor sends it to the gateway.
   private readonly baseUrl = '/api/quotes';
 
   // GET /api/quotes?search=&page=&size= -> JSON array ([] past the last page).

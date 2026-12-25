@@ -3,8 +3,8 @@ import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
-// QuotesAPI is reached through the relative /api prefix (proxied to
-// localhost:5000). The token is only sent there, never to other hosts.
+// QuotesAPI is reached through the relative /api prefix (baseUrlInterceptor
+// adds the host). The token is only sent there, never to other hosts.
 const QUOTES_API_PREFIX = '/api/';
 // Auth endpoints never need the access token (login, refresh, register).
 const AUTH_ENDPOINTS_PREFIX = '/api/auth/';

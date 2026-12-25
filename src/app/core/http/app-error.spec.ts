@@ -92,7 +92,7 @@ describe('toAppError', () => {
   });
 
   it.each([
-    [0, 'network', 'Cannot reach the Quotes API. Is it running on localhost:5000?'],
+    [0, 'network', 'Cannot reach the server. Check your connection and try again.'],
     [401, 'unauthorized', 'Please sign in to continue.'],
     [403, 'forbidden', 'You do not have permission to do that.'],
     [404, 'not-found', 'That item could not be found.'],

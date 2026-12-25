@@ -233,7 +233,7 @@ describe('CreateQuoteComponent (Signal Forms)', () => {
     http.expectOne('/api/quotes').error(new ProgressEvent('error'), { status: 0 });
     await settle();
 
-    expect(el('[role="alert"]')!.textContent).toContain('Cannot reach the Quotes API');
+    expect(el('[role="alert"]')!.textContent).toContain('Cannot reach the server');
     expect(author().value()).toBe('Ada');
   });
 
