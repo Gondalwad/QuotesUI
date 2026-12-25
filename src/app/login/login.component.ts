@@ -1,18 +1,17 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { EMAIL_MAX_LENGTH } from '../auth/auth.model';
 import { AuthService, describeLoginError } from '../auth/auth.service';
+import { safeReturnUrl } from '../auth/return-url';
 import { toAppError } from '../core/http/app-error';
-
-// Same limit the API uses for email addresses.
-const MAX_EMAIL_LENGTH = 254;
 
 // Sign-in page. Styled with the shared design system only (no component CSS).
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
@@ -21,10 +20,18 @@ export class LoginComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
+  // Set by the register page when the account was created but signing in
+  // right after it failed. Read while the navigation here is running.
+  protected readonly registeredEmail: string | null =
+    this.router.currentNavigation()?.extras.state?.['registeredEmail'] ?? null;
+
   // NonNullableFormBuilder: reset() goes back to '' (not null), so the
   // value is typed as { email: string; password: string }.
   protected readonly form = inject(NonNullableFormBuilder).group({
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(MAX_EMAIL_LENGTH)]],
+    email: [
+      this.registeredEmail ?? '',
+      [Validators.required, Validators.email, Validators.maxLength(EMAIL_MAX_LENGTH)],
+    ],
     // Only "required" on sign-in. Password rules belong on registration;
     // checking them here could lock out an existing account.
     password: ['', Validators.required],
@@ -57,7 +64,7 @@ export class LoginComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: () => this.router.navigateByUrl(this.returnUrl()),
+        next: () => this.router.navigateByUrl(safeReturnUrl(this.route)),
         error: (err: unknown) => {
           this.error.set(describeLoginError(err));
           if (toAppError(err).kind === 'unauthorized') {
@@ -65,14 +72,6 @@ export class LoginComponent {
           }
         },
       });
-  }
-
-  // Where authGuard sent the user from (?returnUrl=/quotes/new), else home.
-  // Only paths inside this app are accepted ("/x", not "//evil.com"), so a
-  // crafted link cannot send the user to another site after sign-in.
-  private returnUrl(): string {
-    const url = this.route.snapshot.queryParamMap.get('returnUrl');
-    return url?.startsWith('/') && !url.startsWith('//') ? url : '/';
   }
 
   protected logout(): void {

@@ -32,6 +32,7 @@ import { AuthService } from './auth/auth.service';
                 <span class="error-text" role="status">Session expired</span>
               }
               <a class="btn btn--ghost btn--sm" routerLink="/login">Sign in</a>
+              <a class="btn btn--ghost btn--sm" routerLink="/register">Register</a>
             }
           </nav>
         </div>

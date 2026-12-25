@@ -22,6 +22,11 @@
       [attr.aria-busy]="loading()"
       novalidate
     >
+      @if (registeredEmail && !error()) {
+        <div class="alert alert--success" role="status">
+          Your account was created. Please sign in.
+        </div>
+      }
       @if (auth.sessionExpired() && !error()) {
         <div class="alert alert--error" role="alert">
           Your session has expired. Please sign in again.
@@ -79,6 +84,12 @@
           Sign in
         }
       </button>
+
+      <!-- preserve: keeps ?returnUrl= when switching pages. -->
+      <p class="text-muted">
+        New here?
+        <a routerLink="/register" queryParamsHandling="preserve">Create an account</a>
+      </p>
     </form>
   }
 </section>
