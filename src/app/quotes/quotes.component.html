@@ -2,7 +2,7 @@
   <header class="page-header">
     <span class="page-header__eyebrow">Library</span>
     <h1>Quotes</h1>
-    <p class="page-header__lead">Words worth keeping. Browse the collection and pick one to read it in full.</p>
+    <p class="page-header__lead">Quotes are just unimaginable practical explaination of experiences...</p>
   </header>
 
   <div class="split">
@@ -26,15 +26,15 @@
           type="search"
           placeholder="Search all quotes by author or text"
           aria-describedby="quote-search-status"
-          [value]="searchTerm()"
-          (input)="onSearchInput(search.value)"
-          (keydown.enter)="applySearch(search.value)"
+          [value]="store.searchTerm()"
+          (input)="store.onSearchInput(search.value)"
+          (keydown.enter)="store.applySearch(search.value)"
         />
         <span class="help-text" id="quote-search-status" aria-live="polite">
-          @if (searchPending()) {
+          @if (store.searchPending()) {
             Searching…
-          } @else if (isSearching()) {
-            Showing quotes that match “{{ activeSearch() }}”. Clear the box to browse all.
+          } @else if (store.isSearching()) {
+            Showing quotes that match “{{ store.activeSearch() }}”. Clear the box to browse all.
           }
         </span>
       </div>
@@ -46,7 +46,7 @@
         4 short skeletons made the page shrink and jump, which looked like a
         full page reload.
       -->
-      @if (listLoading() && quotes().length === 0) {
+      @if (store.loading() && store.quotes().length === 0) {
         <ul class="list-plain stack" aria-busy="true" aria-label="Loading quotes">
           @for (row of [1, 2, 3, 4]; track row) {
             <li class="card card--flat stack stack--sm">
@@ -56,21 +56,21 @@
             </li>
           }
         </ul>
-      } @else if (listError(); as message) {
+      } @else if (store.error(); as message) {
         <div class="state state--error" role="alert">
           <p class="state__title">Couldn't load quotes</p>
           <p>{{ message }}</p>
-          <button type="button" class="btn btn--secondary" (click)="retry()">Try again</button>
+          <button type="button" class="btn btn--secondary" (click)="store.retry()">Try again</button>
         </div>
-      } @else if (quotes().length === 0 && isSearching()) {
+      } @else if (store.quotes().length === 0 && store.isSearching()) {
         <div class="state">
           <p class="state__title">No matches</p>
-          <p>No quote's author or text contains “{{ activeSearch() }}”. Try another word.</p>
+          <p>No quote's author or text contains “{{ store.activeSearch() }}”. Try another word.</p>
         </div>
-      } @else if (quotes().length === 0) {
+      } @else if (store.quotes().length === 0) {
         <div class="state">
           <p class="state__title">No quotes here</p>
-          <p>No quotes from row {{ offset() + 1 }} on. Try earlier quotes.</p>
+          <p>No quotes from row {{ store.offset() + 1 }} on. Try earlier quotes.</p>
         </div>
       } @else {
         <!--
@@ -80,8 +80,8 @@
         -->
         <ul
           class="list-plain stack quote-list"
-          [class.is-refreshing]="listLoading()"
-          [attr.aria-busy]="listLoading()"
+          [class.is-refreshing]="store.loading()"
+          [attr.aria-busy]="store.loading()"
         >
           <!--
             track quote.id: Angular keeps one DOM element per quote id. New ids
@@ -90,20 +90,24 @@
             "quote-enter" to each new <li> so it fades in. The keyframes are in
             quotes.component.css.
           -->
-          @for (quote of quotes(); track quote.id) {
+          @for (quote of store.quotes(); track quote.id) {
             <li animate.enter="quote-enter">
-              <button
-                type="button"
+              <!--
+                A real link to quotes/:id, so it can be bookmarked or opened in
+                a new tab. routerLinkActive highlights the quote in the URL.
+              -->
+              <a
                 class="card card--interactive"
-                [class.card--selected]="quote.id === selectedId()"
-                [attr.aria-pressed]="quote.id === selectedId()"
-                (click)="select(quote.id)"
+                [routerLink]="['/quotes', quote.id]"
+                routerLinkActive="card--selected"
+                [ariaCurrentWhenActive]="true"
+                (click)="shuffleError.set(null)"
               >
                 <span class="quote">
                   <span class="quote__text">{{ quote.text }}</span>
                   <span class="quote__author">{{ quote.author }}</span>
                 </span>
-              </button>
+              </a>
             </li>
           }
         </ul>
@@ -113,24 +117,24 @@
         <button
           type="button"
           class="btn btn--secondary"
-          [disabled]="offset() === 0 || listLoading()"
+          [disabled]="store.offset() === 0 || store.loading()"
           (click)="previous()"
         >
           ← Previous
         </button>
         <span class="badge badge--neutral" aria-live="polite">
-          @if (!quotes().length) {
+          @if (!store.quotes().length) {
             No quotes
-          } @else if (isSearching()) {
-            Results {{ offset() + 1 }}–{{ offset() + quotes().length }}
+          } @else if (store.isSearching()) {
+            Results {{ store.offset() + 1 }}–{{ store.offset() + store.quotes().length }}
           } @else {
-            Quotes {{ offset() + 1 }}–{{ offset() + quotes().length }}
+            Quotes {{ store.offset() + 1 }}–{{ store.offset() + store.quotes().length }}
           }
         </span>
         <button
           type="button"
           class="btn btn--secondary"
-          [disabled]="!hasNextPage() || listLoading()"
+          [disabled]="!store.hasNextPage() || store.loading()"
           (click)="next()"
         >
           Next →
@@ -139,13 +143,9 @@
     </section>
 
     <aside class="sticky-panel detail-slot" aria-label="Selected quote">
-      @if (hasDetail()) {
-        <app-quote-detail
-          [quote]="selectedQuote()"
-          [loading]="detailLoading()"
-          [error]="detailError()"
-        />
-      } @else {
+      <!-- quotes/:id renders here (QuoteDetailComponent, see app.routes.ts). -->
+      <router-outlet (activate)="hasDetail.set(true)" (deactivate)="hasDetail.set(false)" />
+      @if (!hasDetail()) {
         <div class="state detail-placeholder">
           <p class="state__title">Pick a quote</p>
           <p>Select any quote to read it here, or shuffle for a surprise.</p>
@@ -154,10 +154,14 @@
       <button
         type="button"
         class="btn btn--primary btn--block shuffle-btn"
+        [attr.aria-busy]="shuffling()"
         (click)="shuffle()"
       >
-        Shuffle a random quote
+        {{ shuffling() ? 'Shuffling…' : 'Shuffle a random quote' }}
       </button>
+      @if (shuffleError(); as message) {
+        <p class="alert alert--error" role="alert">{{ message }}</p>
+      }
     </aside>
   </div>
 </section>

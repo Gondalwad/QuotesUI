@@ -72,7 +72,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border: 0;
 }
 
+/* Route changes cross-fade (withViewTransitions in app.config.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-base);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* The * rule below does not match these pseudo-elements. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {
