@@ -1,11 +1,11 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/*.{js,css,ico,txt,map}"]
+    "exclude": ["/*.{js,css,ico,txt,map,woff2}"]
   },
   "routes": [
     {
-      "route": "/*.{js,css}",
+      "route": "/*.{js,css,woff2}",
       "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
     }
   ],

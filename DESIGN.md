@@ -11,7 +11,7 @@ src/styles/base.css          reset and element defaults (body, headings, links, 
 src/styles/layout.css        app shell (.app-header, .app-main, ...) and layout primitives (.page, .stack, .cluster, .split)
 src/styles/components.css    reusable UI: .btn, .card, .field/.input, .state, .alert, .badge, .skeleton, .quote
 src/app/**/x.component.css   ONLY layout unique to that component (keep it a few lines)
-src/index.html               web fonts (Lora and Inter from Google Fonts), theme-color
+src/index.html               font preloads, theme-color
 ```
 
 **Rules**
@@ -40,7 +40,7 @@ Every text/background pair meets WCAG AA (4.5:1). Input borders meet 3:1. Dark m
 - **Lora** (serif) for quotes and headings. It was designed for reading on screens, and it gives a literary, bookish feel. The italic is used for featured quotes.
 - **Inter** (sans) for UI controls, labels and metadata. It is neutral and stays legible at small sizes.
 - A fluid modular scale of about 1.25 (`--text-xs` … `--text-3xl`). Reading line height is 1.7 (`--leading-reading`) and line length is 65ch (`--measure`).
-- Fallbacks (Georgia / system-ui) keep the app usable offline. To self-host the fonts, replace the `<link>` in `index.html` with the `@fontsource` packages; no other change is needed.
+- Both are self-hosted: files in `public/fonts`, rules in `src/styles/fonts.css`. Fallbacks are Georgia and system-ui.
 
 **Shape and space**: a 4px spacing scale (`--space-1` … `--space-8`), generous rounding (`--radius-lg` on cards, pill-shaped buttons) and soft, warm shadows.
 

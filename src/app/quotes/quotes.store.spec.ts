@@ -220,15 +220,22 @@ describe('QuotesStore', () => {
     expect(store.offset()).toBe(0);
   });
 
-  it('lands on a random row and reads the two pages that cover it', () => {
+  it('lands on the random page that holds the row, with one request', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [QuotesStore, provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
-    pickRow(12345); // rows 12345..12354 = pages 1235 (from its 5th row) and 1236
+    pickRow(12345); // on page 1235: rows 12341..12350
     store = TestBed.inject(QuotesStore);
 
+    const req = list();
+    expect(req.request.params.get('page')).toBe('1235');
+    req.flush(quotesFrom(12341, 10));
+    expect(store.offset()).toBe(12340);
+
+    // A range that starts mid-page still reads the two pages that cover it.
+    store.loadAt(12344);
     const reqs = http.match((r) => r.url === '/api/quotes');
     expect(reqs.map((r) => r.request.params.get('page'))).toEqual(['1235', '1236']);
     reqs[0].flush(quotesFrom(12341, 10));
@@ -236,6 +243,25 @@ describe('QuotesStore', () => {
 
     expect(store.offset()).toBe(12344);
     expect(store.quotes().map((q) => q.id)).toEqual(quotesFrom(12345, 10).map((q) => q.id));
+  });
+
+  it('lands on the page index.html preloaded, but only the first time', () => {
+    list().flush([]);
+    (window as { landingQuotesPage?: number }).landingQuotesPage = 42;
+    pickRow(12345);
+
+    for (const page of ['42', '1235']) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [QuotesStore, provideHttpClient(), provideHttpClientTesting()],
+      });
+      http = TestBed.inject(HttpTestingController);
+      store = TestBed.inject(QuotesStore);
+      const req = list();
+      // Must stay identical to the preloaded URL in index.html.
+      expect(req.request.urlWithParams).toBe(`/api/quotes?page=${page}&size=10`);
+      req.flush(quotesFrom(1, 10));
+    }
   });
 
   it('shows the last 10 quotes when the range runs past the end of the table', () => {

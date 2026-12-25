@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { toAppError } from '../core/http/app-error';
 import { Quote } from './quote.model';
+import { takePreloadedPage } from './landing-page';
 import { QuoteService } from './quote.service';
 
 // Outcome of one request, so stale requests never touch the signals.
@@ -129,8 +130,10 @@ export class QuotesStore {
       }
     });
 
-    // Landing: start at a random row instead of the first one.
-    this.loadAt(randomRow() - 1);
+    // Landing: start on a random page instead of the first one. A whole
+    // page (not any row) needs one request instead of two.
+    const page = takePreloadedPage() ?? Math.ceil(randomRow() / this.pageSize);
+    this.loadAt((page - 1) * this.pageSize);
   }
 
   // Load 10 quotes starting at a 0-based offset, within the active search.
