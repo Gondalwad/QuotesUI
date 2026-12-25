@@ -34,7 +34,7 @@ export type AppErrorKind =
 
 // Messages shown when the response does not carry a better one.
 const DEFAULT_MESSAGES: Record<AppErrorKind, string> = {
-  network: 'Cannot reach the Quotes API. Is it running on localhost:5000?',
+  network: 'Cannot reach the server. Check your connection and try again.',
   validation: 'Some values were not accepted. Please check them and try again.',
   'bad-request': 'The request was not valid.',
   unauthorized: 'Please sign in to continue.',
