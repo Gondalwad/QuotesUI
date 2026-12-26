@@ -1,15 +1,22 @@
+import { isIP } from 'node:net';
+
 // Forwards /api requests to QuotesAPI and proves that they came through this
 // gateway, with a managed identity token. The user's own token travels in
 // Authorization, unchanged; QuotesAPI still decides what that user may do.
 
 export const GATEWAY_HEADER = 'x-gateway-authorization';
 
+// The user's IP address, so QuotesAPI can rate limit each user instead of
+// everyone behind this gateway together. QuotesAPI trusts it only next to a
+// valid GATEWAY_HEADER token.
+export const CLIENT_IP_HEADER = 'x-gateway-client-ip';
+
 // Only these API areas are reachable. The host is fixed by configuration, so
 // a request can never choose where it is sent.
 const ALLOWED_PATH = /^\/api\/(auth|quotes|collections)(\/|$)/;
 
-// Allowlists. Everything else is dropped, including any
-// x-gateway-authorization the client sent: that header is only ever set below.
+// Allowlists. Everything else is dropped, including any x-gateway-* header
+// the client sent: those are only ever set below.
 const REQUEST_HEADERS = ['accept', 'authorization', 'content-type'];
 const RESPONSE_HEADERS = ['content-type', 'location', 'retry-after', 'www-authenticate'];
 
@@ -40,6 +47,9 @@ export function createGateway({ upstream, getToken, fetch = globalThis.fetch }) 
       return problem(502, 'Bad Gateway');
     }
 
+    const clientIp = getClientIp(request.headers.get('x-forwarded-for'));
+    if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
+
     const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
     try {
       const response = await fetch(new URL(pathname + search, base), {
@@ -69,6 +79,18 @@ export function createGateway({ upstream, getToken, fetch = globalThis.fetch }) 
         : problem(502, 'Bad Gateway');
     }
   };
+}
+
+// Azure appends the caller's address to x-forwarded-for, so only the last
+// entry can be trusted: a client can send the earlier ones itself. The entry
+// may include a port ("203.0.113.7:50123" or "[2001:db8::1]:50123").
+// Returns null when there is no valid address.
+function getClientIp(forwardedFor) {
+  const last = forwardedFor?.split(',').at(-1).trim() ?? '';
+  if (isIP(last)) return last;
+
+  const withoutPort = last.replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1');
+  return isIP(withoutPort) ? withoutPort : null;
 }
 
 function problem(status, title) {

@@ -61,6 +61,31 @@ test('drops headers that are not on the allowlist', async () => {
   assert.deepEqual([...calls[0].headers.keys()], ['x-gateway-authorization']);
 });
 
+for (const [forwardedFor, expected] of [
+  ['203.0.113.7', '203.0.113.7'],
+  ['203.0.113.7:50123', '203.0.113.7'],
+  ['10.0.0.1, 203.0.113.7:50123', '203.0.113.7'], // the first one is client-supplied
+  ['2001:db8::1', '2001:db8::1'],
+  ['[2001:db8::1]:50123', '2001:db8::1'],
+  ['203.0.113.7, unknown', null],
+  ['', null],
+]) {
+  test(`sends client IP ${expected} for x-forwarded-for "${forwardedFor}"`, async () => {
+    const { calls } = await send('/api/quotes', { headers: { 'X-Forwarded-For': forwardedFor } });
+    assert.equal(calls[0].headers.get('x-gateway-client-ip'), expected);
+    assert.equal(calls[0].headers.get('x-forwarded-for'), null);
+  });
+}
+
+test('drops a client-supplied x-gateway-client-ip', async () => {
+  const headers = { 'X-Gateway-Client-IP': '10.0.0.1' };
+  const without = await send('/api/quotes', { headers });
+  assert.equal(without.calls[0].headers.get('x-gateway-client-ip'), null);
+
+  const withReal = await send('/api/quotes', { headers: { ...headers, 'X-Forwarded-For': '203.0.113.7' } });
+  assert.equal(withReal.calls[0].headers.get('x-gateway-client-ip'), '203.0.113.7');
+});
+
 test('forwards a JSON body and returns the API status and body unchanged', async () => {
   const { response, calls } = await send(
     '/api/auth/register',

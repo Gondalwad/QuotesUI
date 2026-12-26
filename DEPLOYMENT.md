@@ -15,8 +15,9 @@ Browser -> Azure Static Web Apps (Free): the Angular build
 |---|---|---|
 | `Authorization` | The UI, after sign-in | Who the user is |
 | `X-Gateway-Authorization` | The gateway, with its managed identity | The call came through the gateway |
+| `X-Gateway-Client-IP` | The gateway, from Azure's `X-Forwarded-For` | The user's IP address, for rate limiting. Trusted only with a valid gateway token |
 
-The gateway always sets `X-Gateway-Authorization` itself; a value sent by a client is dropped. QuotesAPI checks it when `Gateway__Required` is `true`.
+The gateway sets both `X-Gateway-*` headers itself; values sent by a client are dropped. QuotesAPI checks it when `Gateway__Required` is `true`.
 
 ## CI/CD
 
