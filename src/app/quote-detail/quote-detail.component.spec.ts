@@ -67,6 +67,19 @@ describe('quotes/:id route', () => {
     expect([...selected].map((a) => a.getAttribute('href'))).toEqual(['/quotes/2']);
   });
 
+  it('closes the open quote and keeps the list as it is', async () => {
+    await harness.navigateByUrl('/quotes/7');
+    http.expectOne((r) => r.url === '/api/quotes').flush([quote(1), quote(2)]);
+    http.expectOne('/api/quotes/7').flush(quote(7));
+    await settle();
+
+    harness.routeNativeElement!.querySelector<HTMLElement>('[aria-label="Close quote"]')!.click();
+    await vi.waitFor(() => expect(url()).toBe('/quotes'));
+    harness.detectChanges();
+    expect(text()).not.toContain('T7');
+    expect(harness.routeNativeElement!.querySelectorAll('.quote-list a').length).toBe(2);
+  });
+
   it('cancels the older request when another quote is opened', async () => {
     await harness.navigateByUrl('/quotes/1');
     http.expectOne((r) => r.url === '/api/quotes').flush([]);
