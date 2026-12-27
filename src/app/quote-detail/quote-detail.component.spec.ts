@@ -53,18 +53,29 @@ describe('quotes/:id route', () => {
     expect(text()).toContain('Pick a quote');
   });
 
-  it('opens a quote from the list without reloading the list', async () => {
+  it('opens a quote from the list without any new request', async () => {
     await open('/quotes');
     harness.routeNativeElement!.querySelector<HTMLElement>('a[href="/quotes/2"]')!.click();
     await vi.waitFor(() => expect(url()).toBe('/quotes/2'));
-    harness.detectChanges();
-    http.expectOne('/api/quotes/2').flush(quote(2));
-    await settle();
+    await settle(); // http.verify() proves no request was sent
 
     expect(text()).toContain('T2');
     expect(text()).not.toContain('Pick a quote');
     const selected = harness.routeNativeElement!.querySelectorAll('.card--selected');
     expect([...selected].map((a) => a.getAttribute('href'))).toEqual(['/quotes/2']);
+  });
+
+  it('opens a shuffled quote without requesting it again', async () => {
+    await open('/quotes');
+    const button = (label: string) =>
+      [...harness.routeNativeElement!.querySelectorAll('button')].find((b) =>
+        b.textContent!.includes(label),
+      )!;
+    button('Shuffle').click();
+    http.expectOne((r) => r.params.get('size') === '1').flush([quote(500)]);
+    await vi.waitFor(() => expect(url()).toBe('/quotes/500'));
+    await settle(); // http.verify() proves there was no /api/quotes/500
+    expect(text()).toContain('T500');
   });
 
   it('closes the open quote and keeps the list as it is', async () => {

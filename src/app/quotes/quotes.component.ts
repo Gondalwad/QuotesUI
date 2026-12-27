@@ -66,6 +66,7 @@ export class QuotesComponent {
       )
       .subscribe((result) => {
         if (result.data) {
+          this.store.rememberShuffled(result.data);
           this.router.navigate(['/quotes', result.data.id]);
         } else {
           this.shuffleError.set(result.error);

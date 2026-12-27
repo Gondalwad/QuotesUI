@@ -81,6 +81,9 @@ export class QuotesStore {
   private browseOffset = 0;
   private lastQuery: ListQuery = { offset: 0, search: '' };
 
+  // The quote Shuffle found last. It is usually not in the list.
+  private shuffled: Quote | null = null;
+
   private readonly query$ = new Subject<ListQuery>();
   private readonly searchInput$ = new Subject<string>();
 
@@ -167,6 +170,16 @@ export class QuotesStore {
     }
     this._activeSearch.set(term);
     this.loadAt(term ? 0 : this.browseOffset);
+  }
+
+  // Shuffle has already loaded this quote; keep it for the details panel.
+  rememberShuffled(quote: Quote): void {
+    this.shuffled = quote;
+  }
+
+  // A quote this page has already loaded, so opening it needs no request.
+  findLoaded(id: number): Quote | undefined {
+    return this.shuffled?.id === id ? this.shuffled : this.quotes().find((q) => q.id === id);
   }
 
   previous(): void {
