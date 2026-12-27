@@ -29,12 +29,13 @@ describe('baseUrlInterceptor', () => {
     auth.login({ email: 'reader@example.com', password: 'secret' }).subscribe();
     http
       .expectOne('https://gateway.example/api/auth/login')
-      .flush({ access_token: 'token-1', refresh_token: 'r', expires_in: 900 });
+      .flush({ access_token: 'token-1', expires_in: 900, email: 'reader@example.com' });
 
-    client.get('/api/quotes', { params: { page: 2 } }).subscribe();
-    const req = http.expectOne('https://gateway.example/api/quotes?page=2');
+    client.get('/api/collections', { params: { page: 2 } }).subscribe();
+    const req = http.expectOne('https://gateway.example/api/collections?page=2');
     expect(req.request.headers.get('Authorization')).toBe('Bearer token-1');
     auth.logout();
+    http.expectOne('https://gateway.example/api/auth/logout');
   });
 
   it('leaves other URLs alone, and /api too when no base URL is set', () => {

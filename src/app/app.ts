@@ -27,7 +27,8 @@ import { AuthService } from './auth/auth.service';
               >
                 Sign out
               </button>
-            } @else {
+            } @else if (!auth.restoring()) {
+              <!-- Hidden while restoring, so "Sign in" does not flash. -->
               @if (auth.sessionExpired()) {
                 <span class="error-text" role="status">Session expired</span>
               }

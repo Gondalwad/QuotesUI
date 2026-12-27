@@ -46,7 +46,7 @@ describe('API HTTP pipeline', () => {
 
   function signIn(token = 'token-1'): void {
     auth.login({ email: 'reader@example.com', password: 'secret' }).subscribe();
-    http.expectOne('/api/auth/login').flush({ access_token: token, refresh_token: 'r', expires_in: 900 });
+    http.expectOne('/api/auth/login').flush({ access_token: token, expires_in: 900, email: 'reader@example.com' });
   }
 
   // ---------- retry with exponential backoff ----------
@@ -152,14 +152,16 @@ describe('API HTTP pipeline', () => {
 
   it('runs auth again on every attempt, so a retry uses the current token', () => {
     signIn('token-1');
-    get();
-    const first = quotes();
+    const collections = () => http.expectOne('/api/collections');
+    client.get('/api/collections').subscribe();
+    const first = collections();
     expect(first.request.headers.get('Authorization')).toBe('Bearer token-1');
     first.flush(null, { status: 503, statusText: 'Unavailable' });
 
     auth.logout(); // session ends during the backoff
+    http.expectOne('/api/auth/logout').flush(null);
     vi.advanceTimersByTime(250);
-    const retry = quotes();
+    const retry = collections();
     expect(retry.request.headers.has('Authorization')).toBe(false);
     retry.flush([]);
   });
@@ -169,6 +171,7 @@ describe('API HTTP pipeline', () => {
     let error: unknown;
     client.get('/api/collections').subscribe({ error: (e) => (error = e) });
     http.expectOne('/api/collections').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(auth.sessionExpired()).toBe(true);
     expect((error as AppError).kind).toBe('unauthorized');

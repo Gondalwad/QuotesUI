@@ -50,7 +50,7 @@ describe('CreateQuoteComponent (Signal Forms)', () => {
     auth.login({ email: 'writer@example.com', password: 'secret' }).subscribe();
     http
       .expectOne('/api/auth/login')
-      .flush({ access_token: 'token-1', refresh_token: 'r', expires_in: 900 });
+      .flush({ access_token: 'token-1', expires_in: 900, email: 'writer@example.com' });
   }
 
   let page: HTMLElement;
@@ -265,6 +265,7 @@ describe('CreateQuoteComponent (Signal Forms)', () => {
   it('on 401, ends the session and goes to login', async () => {
     await fillAndSubmit();
     http.expectOne('/api/quotes').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
     await settle();
     await harness.fixture.whenStable();
 

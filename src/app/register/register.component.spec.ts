@@ -83,7 +83,7 @@ describe('RegisterComponent', () => {
   const signedIn = () =>
     http
       .expectOne('/api/auth/login')
-      .flush({ access_token: 'token-1', refresh_token: 'r', expires_in: 900 });
+      .flush({ access_token: 'token-1', expires_in: 900, email: EMAIL });
 
   it('registers, signs in with the same credentials and goes home', async () => {
     await openPage();
@@ -98,7 +98,7 @@ describe('RegisterComponent', () => {
 
     const login = http.expectOne('/api/auth/login');
     expect(login.request.body).toEqual({ email: EMAIL, password: PASSWORD });
-    login.flush({ access_token: 'token-1', refresh_token: 'r', expires_in: 900 });
+    login.flush({ access_token: 'token-1', expires_in: 900, email: EMAIL });
     await settle();
 
     expect(auth.userEmail()).toBe(EMAIL);
@@ -114,6 +114,7 @@ describe('RegisterComponent', () => {
     expect(url()).toBe('/quotes/new');
 
     auth.logout();
+    http.expectOne('/api/auth/logout').flush(null);
     await openPage('/register?returnUrl=%2F%2Fevil.com');
     fillAndSubmit();
     created();
