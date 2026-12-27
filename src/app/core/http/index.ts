@@ -12,7 +12,7 @@ export { MAX_RETRIES, RETRY_POLICY, retryDelayMs } from './retry.interceptor';
 //
 //   errorInterceptor   last to see an error: maps it to AppError once
 //     retryInterceptor  retries transient GET failures with backoff
-//       authInterceptor  adds the Bearer token; ends the session on 401
+//       authInterceptor  adds the Bearer token; on 401 refreshes it once
 //         baseUrlInterceptor  points /api at the gateway in production
 //           -> gateway -> QuotesAPI
 //

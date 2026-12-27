@@ -1,6 +1,4 @@
-// Fields of GET /api/quotes used by the UI. The backend returns the Quote
-// entity itself (camelCase), which also carries ownerId and ownerIssuer;
-// the UI does not need them.
+// Fields of GET /api/quotes used by the UI. The API also returns createdAt.
 export interface Quote {
   id: number;
   author: string;
@@ -13,7 +11,7 @@ export interface CreateQuoteRequest {
   text: string;
 }
 
-// Limits the backend enforces. Author is nvarchar(100) in the database;
-// a longer one would fail there with a 500, so the UI checks it first.
-// Text has no length limit.
+// The API's author limit, checked here first. The API also allows at most 1000
+// characters of text and only name characters in the author; the form shows
+// those errors when the API reports them.
 export const AUTHOR_MAX_LENGTH = 100;

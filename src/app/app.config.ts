@@ -1,4 +1,9 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   UrlSerializer,
@@ -6,6 +11,7 @@ import {
   withComponentInputBinding,
   withViewTransitions,
 } from '@angular/router';
+import { AuthService } from './auth/auth.service';
 import { apiInterceptors } from './core/http';
 import { routes } from './app.routes';
 import { QuoteUrlSerializer } from './quotes/quote-url-serializer';
@@ -27,5 +33,8 @@ export const appConfig: ApplicationConfig = {
     // Every HttpClient request goes through apiInterceptors: errors become
     // AppError, transient GET failures are retried, the Bearer token is added.
     provideHttpClient(withFetch(), withInterceptors(apiInterceptors)),
+    // Sign the user back in after a page reload. It returns nothing, so
+    // Angular does not wait for it before showing the page.
+    provideAppInitializer(() => inject(AuthService).restoreSession()),
   ],
 };

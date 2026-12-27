@@ -19,6 +19,14 @@ Browser -> Azure Static Web Apps (Free): the Angular build
 
 The gateway sets both `X-Gateway-*` headers itself; values sent by a client are dropped. QuotesAPI checks it when `Gateway__Required` is `true`.
 
+## Refresh cookie
+
+QuotesAPI keeps the refresh token in the `quotes_refresh` cookie. The gateway passes this one cookie through, on `/api/auth/*` only.
+
+The site and the gateway are on different domains, so the browser sends the cookie only if CORS allows credentials. Without this setting, signing in fails:
+
+`az functionapp cors credentials -n func-quotes-gateway-5317 -g rg-quotes-ui --enable true`
+
 ## CI/CD
 
 `.github/workflows/deploy.yml` tests and builds every pull request. A push to `main` also deploys, then runs a smoke test and Lighthouse (performance must be at least 95).
@@ -30,10 +38,12 @@ GitHub signs in to Azure with OIDC as `id-quotesui-deploy`, which is trusted onl
 1. Add a CNAME record pointing to `mango-bush-05c169900.8.azurestaticapps.net`.
 2. `az staticwebapp hostname set -n swa-quotes-ui -g rg-quotes-ui --hostname <domain>`
 3. `az functionapp cors add -n func-quotes-gateway-5317 -g rg-quotes-ui --allowed-origins https://<domain>`
+4. Give the gateway a name under the same domain, and use it in `src/environments/environment.production.ts` and `src/index.html`.
+5. In QuotesAPI, set `RefreshCookie__SameSite=Strict` and `RefreshCookie__Partitioned=false`.
 
 ## Rollback
 
 - **UI or gateway:** revert the commit on `main`.
 - **Gateway check:** `az containerapp update -n quotes-api -g rg-quote-api-env-21 --set-env-vars Gateway__Required=false`
 
-Do not run `azd up` or `azd provision` in QuotesAPI: its Bicep still holds the old SQLite connection string.
+Do not run `azd up` or `azd provision` in QuotesAPI without setting `SQL_CONNECTION_STRING` and comparing its Bicep with the live setup first.

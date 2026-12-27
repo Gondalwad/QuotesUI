@@ -86,6 +86,28 @@ test('drops a client-supplied x-gateway-client-ip', async () => {
   assert.equal(withReal.calls[0].headers.get('x-gateway-client-ip'), '203.0.113.7');
 });
 
+test('forwards only the refresh cookie and the client header to auth endpoints', async () => {
+  const { calls } = await send('/api/auth/refresh', {
+    method: 'POST',
+    headers: { Cookie: 'a=b; quotes_refresh=t%2F1; not_quotes_refresh=x', 'X-Quotes-Client': 'QuoteUI' },
+  });
+  assert.equal(calls[0].headers.get('cookie'), 'quotes_refresh=t%2F1');
+  assert.equal(calls[0].headers.get('x-quotes-client'), 'QuoteUI');
+});
+
+test('returns only the refresh cookie from auth endpoints, attributes included', async () => {
+  const cookie = 'quotes_refresh=t; max-age=60; path=/api/auth; secure; samesite=none; httponly; Partitioned';
+  const headers = new Headers([['Set-Cookie', 'other=1'], ['Set-Cookie', cookie]]);
+  const reply = () => new Response('{}', { headers });
+
+  const auth = await send('/api/auth/login', { method: 'POST' }, { reply });
+  assert.equal(auth.response.headers['set-cookie'], cookie);
+
+  const quotes = await send('/api/quotes', { headers: { Cookie: 'quotes_refresh=t' } }, { reply });
+  assert.equal(quotes.response.headers['set-cookie'], undefined);
+  assert.equal(quotes.calls[0].headers.get('cookie'), null);
+});
+
 test('forwards a JSON body and returns the API status and body unchanged', async () => {
   const { response, calls } = await send(
     '/api/auth/register',

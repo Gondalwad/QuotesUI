@@ -1,6 +1,6 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
 // QuotesAPI is reached through the relative /api prefix (baseUrlInterceptor
@@ -8,39 +8,58 @@ import { AuthService } from './auth.service';
 const QUOTES_API_PREFIX = '/api/';
 // Auth endpoints never need the access token (login, refresh, register).
 const AUTH_ENDPOINTS_PREFIX = '/api/auth/';
+const QUOTES_PATH = /^\/api\/quotes([/?]|$)/;
 
-function needsToken(url: string): boolean {
-  return url.startsWith(QUOTES_API_PREFIX) && !url.startsWith(AUTH_ENDPOINTS_PREFIX);
+function needsToken(req: HttpRequest<unknown>): boolean {
+  // Reading quotes is public. Without a token those requests never wait for a
+  // refresh, so the list appears just as fast for signed-in users.
+  const isPublic = req.method === 'GET' && QUOTES_PATH.test(req.url);
+  return (
+    req.url.startsWith(QUOTES_API_PREFIX) &&
+    !req.url.startsWith(AUTH_ENDPOINTS_PREFIX) &&
+    !isPublic
+  );
 }
 
-// A functional interceptor runs for every HttpClient request. It adds
-// "Authorization: Bearer <token>" when a user is signed in. If the API
-// rejects that token with 401 (expired or invalid), the session ends so the
-// UI shows the user as signed out.
-//
-// Public endpoints such as GET /api/quotes ignore the header, so sending it
-// there is harmless.
+// Requests are immutable: clone() returns a copy with the extra header.
+function withToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
+  return req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+}
+
+const isUnauthorized = (err: unknown) => err instanceof HttpErrorResponse && err.status === 401;
+
+// A functional interceptor runs for every HttpClient request. For requests
+// that need a signed-in user it adds "Authorization: Bearer <token>",
+// refreshing an expired token first. If the API still answers 401, it
+// refreshes and repeats the request once. That is safe for POST too: a 401
+// means the API did nothing with the request.
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!needsToken(req.url)) {
+  if (!needsToken(req)) {
     return next(req);
   }
 
   const auth = inject(AuthService);
-  const token = auth.accessToken();
-  if (!token) {
-    return next(req);
-  }
 
-  // Requests are immutable: clone() returns a copy with the extra header.
-  const authorized = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+  return auth.validToken().pipe(
+    switchMap((token) => {
+      if (!token) return next(req);
 
-  return next(authorized).pipe(
-    catchError((err: unknown) => {
-      if (err instanceof HttpErrorResponse && err.status === 401) {
-        auth.expireSession(token);
-      }
-      // Re-throw so the component that made the call still sees the error.
-      return throwError(() => err);
+      return next(withToken(req, token)).pipe(
+        catchError((rejection: unknown) => {
+          if (!isUnauthorized(rejection)) return throwError(() => rejection);
+
+          return auth.replaceToken(token).pipe(
+            switchMap((newToken) =>
+              newToken ? next(withToken(req, newToken)) : throwError(() => rejection),
+            ),
+            catchError((err: unknown) => {
+              // Even a new token is refused: stop here instead of looping.
+              if (err !== rejection && isUnauthorized(err)) auth.expireSession();
+              return throwError(() => err);
+            }),
+          );
+        }),
+      );
     }),
   );
 };

@@ -4,13 +4,13 @@ export interface LoginRequest {
   password: string;
 }
 
-// 200 response of POST /api/auth/login. The API writes these keys in
-// snake_case. expires_in is the access-token lifetime in seconds (900 now).
-// refresh_token is not used: refresh tokens are out of scope for now.
+// 200 response of POST /api/auth/login and /api/auth/refresh. expires_in is
+// the access-token lifetime in seconds (900 now). The refresh token is not
+// here: it comes in an HttpOnly cookie.
 export interface LoginResponse {
   access_token: string;
-  refresh_token: string;
   expires_in: number;
+  email: string;
 }
 
 // Body of POST /api/auth/register (QuotesApi RegisterUserRequest record).
@@ -29,11 +29,12 @@ export interface RegisterResponse {
 // The API's limits (AuthEndpoints.cs).
 export const EMAIL_MAX_LENGTH = 254;
 export const PASSWORD_MIN_LENGTH = 8;
-// A UI-only limit: the API sets no maximum, but it hashes passwords with
-// bcrypt, which uses only the first 72 bytes and ignores the rest.
+// The API hashes passwords with bcrypt, which ignores everything after the
+// first 72 bytes, so it refuses longer ones.
 export const PASSWORD_MAX_BYTES = 72;
 
-// What the UI keeps in memory while a user is signed in.
+// What the UI keeps in memory while a user is signed in. A page reload clears
+// it, and the refresh cookie brings it back.
 export interface AuthSession {
   email: string;
   accessToken: string;

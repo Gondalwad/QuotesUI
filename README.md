@@ -1,59 +1,78 @@
-# QuoteUi
+# Quote UI
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.34.
+The website for reading, searching and collecting quotes. Built with Angular 21 and hosted on Azure Static Web Apps. It uses the [Quotes API](https://github.com/Gondalwad/Quotes-API).
 
-## Development server
+**Live site:** https://mango-bush-05c169900.8.azurestaticapps.net
 
-To start a local development server, run:
+**What changed lately:** see [recentchanges.md](recentchanges.md).
 
-```bash
-ng serve
+## What you can do
+
+| Page | Address | Who |
+|---|---|---|
+| Browse and search quotes | `/quotes` | Anyone |
+| Read one quote | `/quotes/12` | Anyone |
+| Create an account | `/register` | Anyone |
+| Sign in | `/login` | Anyone |
+| Add a quote | `/quotes/new` | Signed-in users |
+
+## How it fits together
+
+```
+Browser -> this site (Azure Static Web Apps)
+   \----> gateway/ (Azure Function) -> Quotes API -> Azure SQL
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+This repository holds two things: the Angular app in `src/`, and the small gateway in `gateway/`. The gateway forwards `/api` requests to the Quotes API and proves that they came through it. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Code scaffolding
+## Run it locally
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+You need Node.js 24.
 
 ```bash
-ng generate --help
+npm ci
+npm start
 ```
 
-## Building
+Open http://localhost:4200.
 
-To build the project run:
+> **This uses live data.** The development server sends `/api` requests to the deployed gateway, so accounts and quotes you add are real. To use a local API, change `target` in `proxy.conf.json` to `http://localhost:5012`.
+
+## Test and build
 
 ```bash
-ng build
+npx ng test --watch=false        # the app
+npx ng build                     # production build, in dist/
+
+cd gateway && npm ci && npm test # the gateway
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Staying signed in
 
-## Running unit tests
+| Token | Lifetime | Where it is |
+|---|---|---|
+| Access token | 15 minutes | In memory. A page reload clears it. |
+| Refresh token | 7 days | In an HttpOnly cookie, which scripts cannot read. |
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+- **After a reload**, the app uses the cookie to get a new access token, so the user stays signed in.
+- **When the access token expires**, the next request that needs one gets a new one first.
+- **Signing out** cancels the refresh token on the server and removes the cookie.
+- The only thing in `localStorage` is a "has signed in before" flag. It is not a token. It saves other visitors a pointless request.
 
-```bash
-ng test
-```
+**Known limit:** the site and the gateway are on different domains, so a browser that blocks third-party cookies may still sign users out on a reload. A custom domain fixes this: see [DEPLOYMENT.md](DEPLOYMENT.md#custom-domain).
 
-## Running end-to-end tests
+## Where things are
 
-For end-to-end (e2e) testing, run:
+| Path | Contents |
+|---|---|
+| `src/app/quotes/`, `quote-detail/`, `create-quote/` | Quote pages |
+| `src/app/login/`, `register/` | Account pages |
+| `src/app/auth/` | Session, route guard and access token |
+| `src/app/core/http/` | Errors, retries and the API address |
+| `src/styles/` | Design system. Read [DESIGN.md](DESIGN.md) before styling a page. |
+| `src/environments/` | The gateway address used in production |
+| `gateway/` | The Azure Function between this site and the API |
 
-```bash
-ng e2e
-```
+## Deployment
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Changes reach `main` through a pull request, with the `check-ui` and `check-gateway` tests passing. **Merging to `main` deploys the site and the gateway straight away.** Details, settings and rollback are in [DEPLOYMENT.md](DEPLOYMENT.md).
