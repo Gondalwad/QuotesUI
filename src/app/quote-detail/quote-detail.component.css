@@ -66,9 +66,9 @@
 }
 
 /* Fit by font size: bigger type for shorter quotes, scaled to card width. */
-.detail-quote[data-size='xl'] .quote__text { font-size: clamp(1.75rem, 8cqi, 2.75rem); line-height: 1.35; }
-.detail-quote[data-size='lg'] .quote__text { font-size: clamp(1.5rem, 6cqi, 2.125rem); line-height: 1.4; }
-.detail-quote[data-size='md'] .quote__text { font-size: clamp(1.25rem, 4.75cqi, 1.625rem); line-height: 1.5; }
+.detail-quote[data-size='xl'] .quote__text { font-size: clamp(1.75rem, 6.8cqi, 2.75rem); line-height: 1.35; }
+.detail-quote[data-size='lg'] .quote__text { font-size: clamp(1.5rem, 5.1cqi, 2.125rem); line-height: 1.4; }
+.detail-quote[data-size='md'] .quote__text { font-size: clamp(1.25rem, 4cqi, 1.625rem); line-height: 1.5; }
 /* Long quotes: comfortable reading size, and the card stretches. */
 .detail-quote[data-size='sm'] .quote__text {
   font-size: var(--text-lg);

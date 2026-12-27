@@ -54,14 +54,15 @@
   --font-serif: 'Lora', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Fluid modular scale (~1.25, major third). */
+  /* Fluid modular scale (~1.25, major third). 1rem is 85% of the browser
+     font size: see html in base.css. */
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-lg: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
-  --text-xl: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
-  --text-2xl: clamp(1.5rem, 1.3rem + 1vw, 2rem);
-  --text-3xl: clamp(1.875rem, 1.5rem + 1.8vw, 2.75rem);
+  --text-lg: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+  --text-xl: clamp(1.25rem, 1.15rem + 0.425vw, 1.5rem);
+  --text-2xl: clamp(1.5rem, 1.3rem + 0.85vw, 2rem);
+  --text-3xl: clamp(1.875rem, 1.5rem + 1.53vw, 2.75rem);
 
   --leading-tight: 1.25;
   --leading-normal: 1.5;

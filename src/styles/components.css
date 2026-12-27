@@ -111,6 +111,10 @@
   box-shadow: 0 0 0 3px var(--color-focus);
 }
 .input[aria-invalid='true'] { border-color: var(--color-danger); }
+/* Touch screens: iOS zooms the page in when a focused input has text under 16px. */
+@media (pointer: coarse) {
+  .input { font-size: 16px; }
+}
 /* Multi-line input: <textarea class="input" rows="..."> */
 textarea.input { min-height: 8rem; resize: vertical; line-height: var(--leading-reading); }
 

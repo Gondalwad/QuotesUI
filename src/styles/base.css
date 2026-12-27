@@ -9,6 +9,10 @@
 }
 
 html {
+  /* The whole design is sized in rem, so this one value scales everything:
+     85% makes text, spacing and controls 15% smaller. A percentage keeps the
+     user's own browser font size working. */
+  font-size: 85%;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
