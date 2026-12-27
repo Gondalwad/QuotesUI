@@ -4,6 +4,18 @@ Newest first. For how the app works now, see the [README](README.md).
 
 ## 27 December 2026
 
+### Quotes page
+
+- **Close button on phones:** an open or shuffled quote now has a ✕, which stays visible while a long quote scrolls.
+- **Author filter:** a new box shows one author's quotes. It needs the full name, in upper or lower case, and works together with the search. There are no suggestions yet, because the API has no list of authors.
+- **Fewer requests:** opening a quote from the list, or shuffling, no longer loads the same quote again by id. Only a direct link such as `/quotes/12` does.
+
+### Look and feel
+
+- Everything is 15% smaller, except that button and header link text is slightly larger than before.
+- On touch screens, buttons stay at least 40px tall, and text boxes keep 16px text so that iPhones do not zoom in.
+- New tagline: "Unimaginable experiences, put into words." It is on the quotes page, in the footer of every page, and in the browser tab title and description.
+
 ### Users stay signed in after a page reload
 
 - **Before:** the only token was in memory, so reloading the page signed the user out. So did the end of the 15-minute access token.

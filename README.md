@@ -10,7 +10,7 @@ The website for reading, searching and collecting quotes. Built with Angular 21 
 
 | Page | Address | Who |
 |---|---|---|
-| Browse and search quotes | `/quotes` | Anyone |
+| Browse and search quotes, or filter by author | `/quotes` | Anyone |
 | Read one quote | `/quotes/12` | Anyone |
 | Create an account | `/register` | Anyone |
 | Sign in | `/login` | Anyone |

@@ -39,6 +39,8 @@ Every text/background pair meets WCAG AA (4.5:1). Input borders meet 3:1. Dark m
 **Typography**
 - **Lora** (serif) for quotes and headings. It was designed for reading on screens, and it gives a literary, bookish feel. The italic is used for featured quotes.
 - **Inter** (sans) for UI controls, labels and metadata. It is neutral and stays legible at small sizes.
+- **Overall size**: `html { font-size: 85% }` in `base.css` scales the whole design, so `1rem` is 13.6px by default. Change that one value to resize everything.
+- Buttons use `--text-btn` and `--text-btn-sm`, a little larger than nearby text.
 - A fluid modular scale of about 1.25 (`--text-xs` … `--text-3xl`). Reading line height is 1.7 (`--leading-reading`) and line length is 65ch (`--measure`).
 - Both are self-hosted: files in `public/fonts`, rules in `src/styles/fonts.css`. Fallbacks are Georgia and system-ui.
 
@@ -75,7 +77,7 @@ Add nav links to `.app-nav` in `app.ts` when routing arrives, for example `<a cl
 
 | Class | Variants | Notes |
 |---|---|---|
-| `.btn` | `--primary`, `--secondary`, `--ghost`, `--danger`, `--sm`, `--block` | At least 40px tall. Use exactly one `--primary` per view. |
+| `.btn` | `--primary`, `--secondary`, `--ghost`, `--danger`, `--sm`, `--block` | At least 40px tall on touch screens. Use exactly one `--primary` per view. |
 | `.card` | `--flat`, `--elevated`, `--interactive`, `--selected` | Put `--interactive` on a `<button>` or `<a>` for selectable rows. |
 | `.field` > `.label` + `.input` | `.help-text`, `.error-text`, `aria-invalid="true"` | Wrap a field in `.search-field` to get the search icon. |
 | `.state` | `--error`; children `.state__title` + `<p>` | Loading, empty and error placeholders inside content areas. |
@@ -126,7 +128,7 @@ No component CSS is needed:
 - One `:focus-visible` ring, defined in `base.css`. Never remove outlines.
 - Interactive rows are real links (`<a routerLink>`) with `aria-current` for the open one, or `<button>` elements with `aria-pressed`.
 - Use `role="alert"` on errors and `aria-busy` on loading regions. Put `aria-live` on content that changes.
-- Touch targets are at least 40px. Motion is disabled under `prefers-reduced-motion`.
+- Touch targets are at least 40px on touch screens. Motion is disabled under `prefers-reduced-motion`.
 - Check any new color pair for 4.5:1 contrast (3:1 for borders and large text).
 
 ## 7. Changing the theme
