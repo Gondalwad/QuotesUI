@@ -1,6 +1,9 @@
 /* Layout unique to this page. Shared styles live in src/styles/. */
 :host { display: block; }
 
+/* No gap for the status line while it is empty. */
+.filter-status:empty { display: none; }
+
 .quote-list { --stack-gap: var(--space-3); }
 
 .quote-list .quote__text {

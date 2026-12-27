@@ -14,15 +14,21 @@ export class QuoteService {
   // production baseUrlInterceptor sends it to the gateway.
   private readonly baseUrl = '/api/quotes';
 
-  // GET /api/quotes?search=&page=&size= -> JSON array ([] past the last page).
+  // GET /api/quotes?search=&author=&page=&size= -> JSON array ([] past the last page).
   // search (optional): case-insensitive "contains" match on author OR text,
   // applied before paging, ordered by id. %, _ and [ match literally. The
   // API treats a blank term as "no filter", so it is left out of the URL.
-  getQuotes(page = 1, size = 10, search = ''): Observable<Quote[]> {
+  // author (optional): the author's whole name, upper or lower case. With
+  // both, a quote must match both.
+  getQuotes(page = 1, size = 10, search = '', author = ''): Observable<Quote[]> {
     let params = new HttpParams().set('page', page).set('size', size);
     const term = search.trim();
     if (term) {
       params = params.set('search', term);
+    }
+    const name = author.trim();
+    if (name) {
+      params = params.set('author', name);
     }
     return this.http.get<Quote[]>(this.baseUrl, { params });
   }

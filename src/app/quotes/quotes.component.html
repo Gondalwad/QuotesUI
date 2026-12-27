@@ -30,14 +30,40 @@
           (input)="store.onSearchInput(search.value)"
           (keydown.enter)="store.applySearch(search.value)"
         />
-        <span class="help-text" id="quote-search-status" aria-live="polite">
-          @if (store.searchPending()) {
-            Searching…
-          } @else if (store.isSearching()) {
-            Showing quotes that match “{{ store.activeSearch() }}”. Clear the box to browse all.
-          }
-        </span>
       </div>
+
+      <div class="field">
+        <label class="sr-only" for="quote-author">Filter by author</label>
+        <!--
+          The API matches the whole name, so half a name would find nothing:
+          filter on Enter or on leaving the box (change), not while typing.
+          Emptying the box clears the filter at once.
+        -->
+        <input
+          #author
+          id="quote-author"
+          class="input"
+          type="search"
+          placeholder="Author's full name, then Enter"
+          autocomplete="off"
+          [attr.maxlength]="authorMaxLength"
+          aria-describedby="quote-search-status"
+          (input)="author.value || store.applyAuthor('')"
+          (keydown.enter)="store.applyAuthor(author.value)"
+          (change)="store.applyAuthor(author.value)"
+        />
+      </div>
+
+      <p class="help-text filter-status" id="quote-search-status" aria-live="polite">
+        @if (store.searchPending()) {
+          Searching…
+        } @else if (store.isFiltered()) {
+          Showing quotes
+          @if (store.activeSearch(); as term) { that match “{{ term }}” }
+          @if (store.activeAuthor(); as name) { by “{{ name }}” }
+          · Clear the boxes to browse all.
+        }
+      </p>
 
       <!--
         Skeletons only on the FIRST load, when there is nothing to show yet.
@@ -62,10 +88,18 @@
           <p>{{ message }}</p>
           <button type="button" class="btn btn--secondary" (click)="store.retry()">Try again</button>
         </div>
-      } @else if (store.quotes().length === 0 && store.isSearching()) {
+      } @else if (store.quotes().length === 0 && store.isFiltered()) {
         <div class="state">
           <p class="state__title">No matches</p>
-          <p>No quote's author or text contains “{{ store.activeSearch() }}”. Try another word.</p>
+          @if (store.activeAuthor(); as name) {
+            <p>
+              No quotes by “{{ name }}”
+              @if (store.activeSearch(); as term) { that match “{{ term }}” }.
+              Type the author's full name, such as Albert Einstein.
+            </p>
+          } @else {
+            <p>No quote's author or text contains “{{ store.activeSearch() }}”. Try another word.</p>
+          }
         </div>
       } @else if (store.quotes().length === 0) {
         <div class="state">
@@ -125,7 +159,7 @@
         <span class="badge badge--neutral" aria-live="polite">
           @if (!store.quotes().length) {
             No quotes
-          } @else if (store.isSearching()) {
+          } @else if (store.isFiltered()) {
             Results {{ store.offset() + 1 }}–{{ store.offset() + store.quotes().length }}
           } @else {
             Quotes {{ store.offset() + 1 }}–{{ store.offset() + store.quotes().length }}

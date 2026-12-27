@@ -72,7 +72,7 @@ describe('QuotesStore', () => {
       req.flush([{ id: 5, author: 'Ada', text: 'x' }]);
 
       expect(store.searchPending()).toBe(false);
-      expect(store.isSearching()).toBe(true);
+      expect(store.isFiltered()).toBe(true);
       expect(store.quotes().map((q) => q.id)).toEqual([5]);
       expect(store.hasNextPage()).toBe(false); // a short page is the last one
     });
@@ -138,7 +138,7 @@ describe('QuotesStore', () => {
 
       expect(store.quotes()).toEqual([]);
       expect(store.error()).toBeNull();
-      expect(store.isSearching()).toBe(true);
+      expect(store.isFiltered()).toBe(true);
     });
 
     it('retries the failed search, not the old browse page', () => {
@@ -164,8 +164,58 @@ describe('QuotesStore', () => {
       expect(req.request.params.has('search')).toBe(false);
       expect(req.request.params.get('page')).toBe('2');
       req.flush(quotesFrom(11, 10));
-      expect(store.isSearching()).toBe(false);
+      expect(store.isFiltered()).toBe(false);
       expect(store.offset()).toBe(10);
+    });
+  });
+
+  describe('author filter', () => {
+    it('works alone and together with the search, and pages within both', () => {
+      list().flush(quotesFrom(1, 10));
+      store.applyAuthor('  Ada Lovelace ');
+      const byAuthor = list();
+      expect(byAuthor.request.params.get('author')).toBe('Ada Lovelace');
+      expect(byAuthor.request.params.has('search')).toBe(false);
+      expect(byAuthor.request.params.get('page')).toBe('1');
+      byAuthor.flush(quotesFrom(100, 10));
+
+      store.applySearch('engine');
+      const both = list();
+      expect(both.request.params.get('author')).toBe('Ada Lovelace');
+      expect(both.request.params.get('search')).toBe('engine');
+      both.flush(quotesFrom(200, 10));
+
+      store.next();
+      const page2 = list();
+      expect(page2.request.params.get('author')).toBe('Ada Lovelace');
+      expect(page2.request.params.get('page')).toBe('2');
+      page2.flush(quotesFrom(300, 2));
+      expect(store.quotes().length).toBe(2); // not refilled to 10
+    });
+
+    it('sends nothing when the name did not change', () => {
+      list().flush(quotesFrom(1, 10));
+      store.applyAuthor('Ada');
+      list().flush([]);
+      store.applyAuthor('Ada '); // Enter, then leaving the box
+      http.expectNone((r) => r.url === '/api/quotes');
+    });
+
+    it('returns to the browse position only when both filters are cleared', () => {
+      list().flush(quotesFrom(1, 10));
+      store.next();
+      list().flush(quotesFrom(11, 10));
+      store.applyAuthor('Ada');
+      list().flush(quotesFrom(100, 10));
+      store.applySearch('x');
+      list().flush(quotesFrom(200, 10));
+
+      store.applyAuthor('');
+      expect(list().request.params.get('page')).toBe('1');
+      store.applySearch('');
+      const browse = list();
+      expect(browse.request.params.get('page')).toBe('2');
+      expect(browse.request.params.has('author')).toBe(false);
     });
   });
 
@@ -331,7 +381,7 @@ describe('QuotesStore', () => {
       expect(answer([])).toEqual(['501']);
       expect(answer([])).toEqual(['500']);
       expect(store.quotes()).toEqual([]); // no first-page fallback
-      expect(store.isSearching()).toBe(true);
+      expect(store.isFiltered()).toBe(true);
       expect(store.loading()).toBe(false);
     });
   });

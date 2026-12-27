@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subject, catchError, filter, finalize, map, of, switchMap, takeUntil } from 'rxjs';
 import { toAppError } from '../core/http/app-error';
-import { Quote } from './quote.model';
+import { AUTHOR_MAX_LENGTH, Quote } from './quote.model';
 import { QuoteService } from './quote.service';
 import { QuotesStore, Result, randomRow } from './quotes.store';
 
@@ -19,6 +19,7 @@ import { QuotesStore, Result, randomRow } from './quotes.store';
 })
 export class QuotesComponent {
   protected readonly store = inject(QuotesStore);
+  protected readonly authorMaxLength = AUTHOR_MAX_LENGTH;
   private readonly quoteService = inject(QuoteService);
   private readonly router = inject(Router);
 

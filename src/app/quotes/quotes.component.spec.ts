@@ -79,6 +79,28 @@ describe('QuotesComponent', () => {
     expect(render().textContent).toContain('No matches');
   });
 
+  it('filters by author on Enter, not while typing, and clears at once', () => {
+    list().flush(quotesFrom(1, 10));
+    const box = render().querySelector<HTMLInputElement>('#quote-author')!;
+    const type = (value: string) => {
+      box.value = value;
+      box.dispatchEvent(new Event('input'));
+    };
+    type('Ada'); // http.verify() proves typing sends nothing
+    http.expectNone((r) => r.url === '/api/quotes');
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    box.dispatchEvent(new Event('change')); // browsers send this too
+    const req = list();
+    expect(req.request.params.get('author')).toBe('Ada');
+    req.flush([]);
+    expect(render().textContent).toContain('No quotes by “Ada”');
+    expect(render().textContent).toContain('full name');
+
+    type('');
+    list().flush(quotesFrom(1, 10));
+    expect(render().querySelectorAll('.quote-list a').length).toBe(10);
+  });
+
   it('shuffle opens one random quote and the latest shuffle wins', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     list().flush([]);
