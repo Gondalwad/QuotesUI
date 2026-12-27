@@ -44,7 +44,7 @@ import { AuthService } from './auth/auth.service';
       </main>
 
       <footer class="app-footer">
-        <div class="container">Words worth keeping.</div>
+        <div class="container">Unimaginable experiences, put into words.</div>
       </footer>
     </div>
   `,
