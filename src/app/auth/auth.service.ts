@@ -1,11 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   Observable,
   Subscription,
   catchError,
   defer,
   finalize,
+  from,
   map,
   of,
   shareReplay,
@@ -20,6 +22,7 @@ import {
   RegisterRequest,
   RegisterResponse,
 } from './auth.model';
+import { MicrosoftAuthService } from './microsoft/microsoft-auth.service';
 
 // Sent to login, refresh and logout only.
 // - withCredentials lets the browser store and send the refresh cookie. No
@@ -34,6 +37,11 @@ const COOKIE_REQUEST = {
 // Remembers that this browser has signed in, so other visitors do not cause a
 // pointless refresh on every page load. It is not a token and proves nothing.
 const SIGNED_IN_HINT = 'quotes.signedIn';
+// Its value: how the user signed in.
+const HINT_VALUES: Record<AuthSession['provider'], string> = {
+  password: '1',
+  microsoft: 'microsoft',
+};
 
 // Replace the access token this long before it expires, so it cannot expire
 // on its way to the API.
@@ -51,9 +59,14 @@ const REFRESH_EARLY_MS = 60_000;
 // get a new access token. Expired access tokens are replaced the same way,
 // when a request needs one. There is no timer on purpose: a forgotten tab
 // would otherwise keep waking the database.
+//
+// Users of "Sign in with Microsoft" have a token from Microsoft instead. Its
+// library keeps and renews it (see microsoft/); the rest works the same.
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly microsoft = inject(MicrosoftAuthService);
   private readonly loginUrl = '/api/auth/login';
   private readonly refreshUrl = '/api/auth/refresh';
   private readonly logoutUrl = '/api/auth/logout';
@@ -84,7 +97,7 @@ export class AuthService {
   login(credentials: LoginRequest): Observable<void> {
     return this.http
       .post<LoginResponse>(this.loginUrl, credentials, COOKIE_REQUEST)
-      .pipe(map((response) => void this.startSession(response)));
+      .pipe(map((response) => void this.startSession(toSession(response))));
   }
 
   // POST /api/auth/register. Creates the account only; call login() after it
@@ -95,6 +108,7 @@ export class AuthService {
 
   // Called once at startup (app.config.ts). Does not delay the first page.
   restoreSession(): void {
+    if (this.microsoft.isReturning) return this.finishMicrosoftSignIn();
     if (!readHint()) return;
     this.restoringSession.set(true);
     this.refresh()
@@ -120,16 +134,18 @@ export class AuthService {
     const current = this.session();
     return current && current.accessToken !== rejectedToken
       ? of(current.accessToken)
-      : this.refresh();
+      : this.refresh(true);
   }
 
   // Signs out here at once, and tells the API to cancel the refresh token and
   // clear the cookie. If the API cannot be reached, the cookie stays until it
   // expires, but this app no longer uses it.
   logout(): void {
-    const wasSignedIn = this.session() !== null || readHint();
+    const provider = this.provider();
     this.endSession(false);
-    if (wasSignedIn) {
+    if (provider === 'microsoft') {
+      this.microsoft.signOut().catch(() => undefined);
+    } else if (provider) {
       this.http
         .post(this.logoutUrl, null, COOKIE_REQUEST)
         .subscribe({ error: () => undefined });
@@ -141,28 +157,28 @@ export class AuthService {
     this.endSession(true);
   }
 
-  // POST /api/auth/refresh. The browser adds the cookie. Emits the new access
-  // token, or null if the API refused the cookie, which ends the session.
-  // Other failures (offline, 429, 5xx) are errors and leave the session as is.
-  private refresh(): Observable<string | null> {
-    this.refreshing ??= defer(() => {
-      const version = this.sessionVersion;
-      return oneTabAtATime(
-        this.http.post<LoginResponse>(this.refreshUrl, null, COOKIE_REQUEST),
-      ).pipe(
-        map((response) => {
-          if (version === this.sessionVersion) this.startSession(response);
-          return this.session()?.accessToken ?? null;
-        }),
-        catchError((err: unknown) => {
-          if (![400, 401, 403].includes(toAppError(err).status)) {
-            return throwError(() => err);
-          }
-          if (version === this.sessionVersion) this.expireSession();
-          return of(this.session()?.accessToken ?? null);
-        }),
-      );
-    }).pipe(
+  private finishMicrosoftSignIn(): void {
+    this.restoringSession.set(true);
+    from(this.microsoft.finish())
+      .pipe(finalize(() => this.restoringSession.set(false)))
+      .subscribe((result) => {
+        if (result) this.startSession(result.session);
+        // Also takes Microsoft's answer out of the address and the history.
+        void this.router.navigateByUrl(result?.returnUrl ?? '/login', { replaceUrl: true });
+      });
+  }
+
+  // How the user is signed in, or was before the page was reloaded.
+  private provider(): AuthSession['provider'] | null {
+    return this.session()?.provider ?? readHint();
+  }
+
+  // Emits a new access token, or null if the session is over, which ends it
+  // here too. `replace`: the current token was refused, so get another one.
+  private refresh(replace = false): Observable<string | null> {
+    this.refreshing ??= defer(() =>
+      this.provider() === 'microsoft' ? this.refreshMicrosoft(replace) : this.refreshCookie(),
+    ).pipe(
       finalize(() => (this.refreshing = undefined)),
       // Not cancelled when a caller leaves: the new cookie must arrive.
       shareReplay(1),
@@ -170,23 +186,63 @@ export class AuthService {
     return this.refreshing;
   }
 
-  private startSession(response: LoginResponse): void {
+  private refreshMicrosoft(replace: boolean): Observable<string | null> {
+    const version = this.sessionVersion;
+    return from(this.microsoft.renew(replace)).pipe(
+      map((session) => {
+        if (version === this.sessionVersion) {
+          if (session) this.startSession(session);
+          else this.expireSession();
+        }
+        return this.session()?.accessToken ?? null;
+      }),
+    );
+  }
+
+  // POST /api/auth/refresh. The browser adds the cookie. Emits the new access
+  // token, or null if the API refused the cookie, which ends the session.
+  // Other failures (offline, 429, 5xx) are errors and leave the session as is.
+  private refreshCookie(): Observable<string | null> {
+    const version = this.sessionVersion;
+    return oneTabAtATime(
+      this.http.post<LoginResponse>(this.refreshUrl, null, COOKIE_REQUEST),
+    ).pipe(
+      map((response) => {
+        if (version === this.sessionVersion) this.startSession(toSession(response));
+        return this.session()?.accessToken ?? null;
+      }),
+      catchError((err: unknown) => {
+        if (![400, 401, 403].includes(toAppError(err).status)) {
+          return throwError(() => err);
+        }
+        if (version === this.sessionVersion) this.expireSession();
+        return of(this.session()?.accessToken ?? null);
+      }),
+    );
+  }
+
+  private startSession(session: AuthSession): void {
     this.sessionVersion++;
-    this.session.set({
-      email: response.email,
-      accessToken: response.access_token,
-      expiresAt: Date.now() + response.expires_in * 1000,
-    });
+    this.session.set(session);
     this.expired.set(false);
-    writeHint(true);
+    writeHint(session.provider);
   }
 
   private endSession(expired: boolean): void {
     this.sessionVersion++;
     this.session.set(null);
     this.expired.set(expired);
-    writeHint(false);
+    writeHint(null);
   }
+}
+
+function toSession(response: LoginResponse): AuthSession {
+  return {
+    provider: 'password',
+    email: response.email,
+    accessToken: response.access_token,
+    expiresAt: Date.now() + response.expires_in * 1000,
+  };
 }
 
 // Runs the request while no other tab is running one. Each refresh replaces
@@ -225,17 +281,19 @@ function oneTabAtATime<T>(request: Observable<T>): Observable<T> {
 
 // localStorage throws when the browser blocks it. The app then works as if
 // there were no hint: the user signs in again after a reload.
-function readHint(): boolean {
+function readHint(): AuthSession['provider'] | null {
   try {
-    return localStorage.getItem(SIGNED_IN_HINT) === '1';
+    const value = localStorage.getItem(SIGNED_IN_HINT);
+    if (value === HINT_VALUES.microsoft) return 'microsoft';
+    return value === HINT_VALUES.password ? 'password' : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function writeHint(signedIn: boolean): void {
+function writeHint(provider: AuthSession['provider'] | null): void {
   try {
-    if (signedIn) localStorage.setItem(SIGNED_IN_HINT, '1');
+    if (provider) localStorage.setItem(SIGNED_IN_HINT, HINT_VALUES[provider]);
     else localStorage.removeItem(SIGNED_IN_HINT);
   } catch {
     // Storage is blocked: see readHint.

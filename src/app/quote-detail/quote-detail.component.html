@@ -1,9 +1,14 @@
 <section class="card card--elevated stack detail-card" aria-live="polite">
-  <div class="cluster cluster--between">
+  <div class="cluster detail-header">
     <h2 class="detail-title">Quote details</h2>
     @if (quote(); as q) {
       <span class="badge">#{{ q.id }}</span>
+      <app-add-to-collection [quoteId]="q.id" />
     }
+    <!-- Small screens only: closes the bottom sheet (see the CSS). -->
+    <a class="detail-close" routerLink="/quotes" aria-label="Close quote">
+      <span aria-hidden="true">✕</span>
+    </a>
   </div>
 
   @if (quoteId() === undefined) {

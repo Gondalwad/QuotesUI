@@ -18,6 +18,7 @@ import { AuthService } from './auth/auth.service';
           </a>
           <nav class="app-nav" aria-label="Main">
             @if (auth.isAuthenticated()) {
+              <a class="btn btn--ghost btn--sm" routerLink="/collections">Collections</a>
               <a class="btn btn--ghost btn--sm" routerLink="/quotes/new">Add quote</a>
               <button
                 class="btn btn--ghost btn--sm"
@@ -44,7 +45,7 @@ import { AuthService } from './auth/auth.service';
       </main>
 
       <footer class="app-footer">
-        <div class="container">Words worth keeping.</div>
+        <div class="container">Unimaginable experiences, put into words.</div>
       </footer>
     </div>
   `,

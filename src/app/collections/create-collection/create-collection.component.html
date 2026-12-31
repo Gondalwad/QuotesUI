@@ -1,0 +1,39 @@
+@let name = collectionForm.name;
+
+<form
+  class="card stack"
+  [formRoot]="collectionForm"
+  [attr.aria-busy]="collectionForm().submitting()"
+>
+  <h2>New collection</h2>
+  @if (error(); as message) {
+    <div class="alert alert--error" role="alert">{{ message }}</div>
+  }
+
+  <div class="field">
+    <label class="label" for="collection-name">Name</label>
+    <input
+      class="input"
+      id="collection-name"
+      type="text"
+      autocomplete="off"
+      [formField]="name"
+      [attr.aria-invalid]="showErrors()"
+      aria-describedby="collection-name-help collection-name-error"
+    />
+    <span class="help-text" id="collection-name-help">
+      {{ name().value().trim().length }} / {{ nameMaxLength }} characters
+    </span>
+    @if (showErrors()) {
+      <span class="error-text" id="collection-name-error">{{ name().errors()[0].message }}</span>
+    }
+  </div>
+
+  <button
+    class="btn btn--primary btn--block"
+    type="submit"
+    [disabled]="collectionForm().submitting()"
+  >
+    {{ collectionForm().submitting() ? 'Creating…' : 'Create collection' }}
+  </button>
+</form>

@@ -62,6 +62,12 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* Phones: keep the signed-in links on one line. */
+@media (max-width: 480px) {
+  .app-header__inner { gap: var(--space-2); }
+  .app-nav { gap: 0; }
+  .app-nav .btn { padding-inline: var(--space-2); }
+}
 
 .app-main {
   flex: 1;

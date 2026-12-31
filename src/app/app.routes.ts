@@ -27,7 +27,7 @@ export const routes: Routes = [
   {
     path: 'quotes',
     loadComponent: () => import('./quotes/quotes.component').then((m) => m.QuotesComponent),
-    title: 'Quotes',
+    title: 'Quotes · Unimaginable experiences, put into words',
     // A child route: the details open in the list page's side panel, so the
     // list keeps its page and search while quotes are opened.
     children: [
@@ -53,6 +53,10 @@ export const routes: Routes = [
         title: 'Invalid quote link · Quotes',
       },
     ],
+  },
+  {
+    path: 'collections',
+    loadChildren: () => import('./collections/collections.routes').then((m) => m.collectionRoutes),
   },
   { path: '**', redirectTo: 'quotes' },
 ];

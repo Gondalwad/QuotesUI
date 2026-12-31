@@ -10,14 +10,14 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 2.5rem; /* >= 40px touch target */
+  min-height: 2.75rem;
   padding: var(--space-2) var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: var(--text-btn);
   font-weight: var(--weight-semibold);
   line-height: 1;
   text-decoration: none;
@@ -42,8 +42,32 @@
 
 .btn--danger { background: var(--color-danger); color: var(--color-surface); }
 
-.btn--sm { min-height: 2rem; padding: var(--space-1) var(--space-3); font-size: var(--text-xs); }
+.btn--sm { min-height: 2.25rem; padding: var(--space-1) var(--space-3); font-size: var(--text-btn-sm); }
+/* Touch screens: large enough to tap whatever the text size. */
+@media (pointer: coarse) {
+  .btn { min-height: 40px; }
+}
 .btn--block { width: 100%; }
+
+/* Round button with only an icon. Give it an aria-label. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--color-primary-soft); }
+@media (pointer: coarse) {
+  .icon-btn { width: 44px; height: 44px; }
+}
 
 /* ---- Cards -------------------------------------------------------------- */
 .card {
@@ -111,6 +135,10 @@
   box-shadow: 0 0 0 3px var(--color-focus);
 }
 .input[aria-invalid='true'] { border-color: var(--color-danger); }
+/* Touch screens: iOS zooms the page in when a focused input has text under 16px. */
+@media (pointer: coarse) {
+  .input { font-size: 16px; }
+}
 /* Multi-line input: <textarea class="input" rows="..."> */
 textarea.input { min-height: 8rem; resize: vertical; line-height: var(--leading-reading); }
 
@@ -130,6 +158,39 @@ textarea.input { min-height: 8rem; resize: vertical; line-height: var(--leading-
   pointer-events: none;
 }
 .search-field .input { padding-left: 2.75rem; }
+
+/* On/off switch: <button class="switch" role="switch" aria-checked="...">Label</button> */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  cursor: pointer;
+}
+.switch::after {
+  content: '';
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  /* The knob is a dot painted on the track. */
+  background: radial-gradient(circle closest-side, var(--color-surface) 90%, transparent)
+    0 50% / 1.25rem 0.875rem no-repeat var(--color-border-strong);
+  transition:
+    background-position var(--duration-base) var(--ease),
+    background-color var(--duration-base) var(--ease);
+}
+.switch[aria-checked='true'] { color: var(--color-text); }
+.switch[aria-checked='true']::after {
+  background-color: var(--color-primary);
+  background-position-x: 100%;
+}
+
 .help-text { font-size: var(--text-sm); color: var(--color-text-muted); }
 .error-text { font-size: var(--text-sm); color: var(--color-danger); }
 

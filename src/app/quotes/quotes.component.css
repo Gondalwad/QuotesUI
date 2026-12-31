@@ -1,6 +1,39 @@
 /* Layout unique to this page. Shared styles live in src/styles/. */
 :host { display: block; }
 
+/* No gap for the status line while it is empty. */
+.filter-status:empty { display: none; }
+
+/* ---- Author filter ------------------------------------------------------
+   One row, as tall as the author box. The switch sits at its bottom right,
+   and moves above the row to make room, so nothing below it moves. */
+.author-filter {
+  position: relative;
+  margin-top: var(--space-3); /* room for the switch when it is up */
+}
+.author-filter .switch {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  transition: bottom var(--duration-slow) var(--ease);
+}
+.author-filter.is-open .switch { bottom: calc(100% + var(--space-1)); }
+
+/* Hidden by clipping from the left, so it opens from right to left. The
+   negative values leave room for the focus ring. */
+.author-filter .input {
+  clip-path: inset(-4px -4px -4px 100%);
+  visibility: hidden;
+  transition:
+    clip-path var(--duration-slow) var(--ease),
+    visibility var(--duration-slow);
+}
+.author-filter.is-open .input {
+  clip-path: inset(-4px);
+  visibility: visible;
+  transition: clip-path var(--duration-slow) var(--ease); /* visible at once, to take focus */
+}
+
 .quote-list { --stack-gap: var(--space-3); }
 
 .quote-list .quote__text {

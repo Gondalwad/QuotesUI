@@ -36,6 +36,7 @@ export const PASSWORD_MAX_BYTES = 72;
 // What the UI keeps in memory while a user is signed in. A page reload clears
 // it, and the refresh cookie brings it back.
 export interface AuthSession {
+  provider: 'password' | 'microsoft'; // who renews the token
   email: string;
   accessToken: string;
   expiresAt: number; // Epoch milliseconds, from Date.now().
