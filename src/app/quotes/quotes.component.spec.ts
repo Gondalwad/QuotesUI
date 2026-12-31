@@ -71,12 +71,36 @@ describe('QuotesComponent', () => {
     list().flush([]);
     expect(render().textContent).toContain('No quotes here');
 
-    const box = render().querySelector('input')!;
+    const box = render().querySelector<HTMLInputElement>('#quote-search')!;
     box.value = 'zzzz';
     box.dispatchEvent(new Event('input'));
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     list().flush([]);
     expect(render().textContent).toContain('No matches');
+  });
+
+  it('shows the author box with the switch, and clears the filter when turned off', () => {
+    list().flush(quotesFrom(1, 10));
+    const toggle = render().querySelector<HTMLElement>('[role="switch"]')!;
+    const box = render().querySelector<HTMLInputElement>('#quote-author')!;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(box.hasAttribute('inert')).toBe(true);
+
+    toggle.click();
+    render();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(box.hasAttribute('inert')).toBe(false);
+    box.value = 'Ada';
+    box.dispatchEvent(new Event('change'));
+    http.expectOne((r) => r.params.get('author') === 'Ada').flush(quotesFrom(1, 2));
+
+    toggle.click();
+    render();
+    expect(box.value).toBe('');
+    expect(box.hasAttribute('inert')).toBe(true);
+    const request = list();
+    expect(request.request.params.has('author')).toBe(false);
+    request.flush(quotesFrom(1, 10));
   });
 
   it('filters by author on Enter, not while typing, and clears at once', () => {

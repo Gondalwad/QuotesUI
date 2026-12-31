@@ -1,0 +1,106 @@
+<section class="page">
+  <a routerLink="/collections">← My collections</a>
+
+  @if (collectionId() === undefined) {
+    <!-- For example /collections/abc. No request was sent. -->
+    <div class="state">
+      <p class="state__title">Invalid collection link</p>
+      <p>This address should end in a number, such as /collections/12.</p>
+    </div>
+  } @else if (loading()) {
+    <div class="stack" aria-busy="true">
+      <span class="sr-only">Loading collection…</span>
+      <span class="skeleton" style="width: 40%"></span>
+      <span class="skeleton" style="width: 90%"></span>
+      <span class="skeleton" style="width: 75%"></span>
+    </div>
+  } @else if (loadError(); as error) {
+    @if (error.kind === 'not-found') {
+      <div class="state">
+        <p class="state__title">Collection not found</p>
+        <p>It may have been deleted.</p>
+      </div>
+    } @else if (error.kind === 'forbidden') {
+      <div class="state">
+        <p class="state__title">This collection isn't yours</p>
+        <p>Only its owner can open it.</p>
+      </div>
+    } @else {
+      <div class="state state--error" role="alert">
+        <p class="state__title">Couldn't load this collection</p>
+        <p>{{ error.message }}</p>
+        <button type="button" class="btn btn--secondary" (click)="retry()">Try again</button>
+      </div>
+    }
+  } @else if (collection(); as c) {
+    <header class="cluster cluster--between">
+      <div class="page-header">
+        <h1>{{ c.name }}</h1>
+        <p class="text-muted" aria-live="polite">{{ c.quoteCount }} of {{ maxQuotes }} quotes</p>
+      </div>
+
+      @if (confirmingDelete()) {
+        <div class="cluster" role="group" aria-label="Confirm deletion">
+          <span>Delete this collection? Its quotes stay in the library.</span>
+          <button
+            type="button"
+            class="btn btn--danger btn--sm"
+            [disabled]="busy()"
+            (click)="deleteCollection(c.id)"
+          >
+            Yes, delete
+          </button>
+          <button
+            type="button"
+            class="btn btn--ghost btn--sm"
+            [disabled]="busy()"
+            (click)="confirmingDelete.set(false)"
+          >
+            Cancel
+          </button>
+        </div>
+      } @else {
+        <button
+          type="button"
+          class="btn btn--secondary btn--sm"
+          (click)="confirmingDelete.set(true)"
+        >
+          Delete collection
+        </button>
+      }
+    </header>
+
+    @if (actionError(); as message) {
+      <div class="alert alert--error" role="alert">{{ message }}</div>
+    }
+
+    <ul class="list-plain stack">
+      @for (quote of c.quotes; track quote.quoteId) {
+        <li class="card stack stack--sm">
+          <figure class="quote">
+            <blockquote class="quote__text">{{ quote.text }}</blockquote>
+            <figcaption class="quote__author">{{ quote.author }}</figcaption>
+          </figure>
+          <div class="cluster">
+            <a class="btn btn--ghost btn--sm" [routerLink]="['/quotes', quote.quoteId]">Open</a>
+            <button
+              type="button"
+              class="btn btn--ghost btn--sm"
+              [disabled]="busy()"
+              [attr.aria-label]="'Remove quote by ' + quote.author"
+              (click)="removeQuote(c.id, quote.quoteId)"
+            >
+              Remove
+            </button>
+          </div>
+        </li>
+      } @empty {
+        <li class="state">
+          <p class="state__title">No quotes here yet</p>
+          <p>Open a quote and press the save icon in its corner.</p>
+          <a class="btn btn--primary" routerLink="/quotes">Browse quotes</a>
+        </li>
+      }
+    </ul>
+  }
+</section>

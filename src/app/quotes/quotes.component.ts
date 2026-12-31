@@ -1,4 +1,12 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subject, catchError, filter, finalize, map, of, switchMap, takeUntil } from 'rxjs';
@@ -22,6 +30,7 @@ export class QuotesComponent {
   protected readonly authorMaxLength = AUTHOR_MAX_LENGTH;
   private readonly quoteService = inject(QuoteService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   // viewChild() is a signal that holds the element marked #listTop in the
   // template (undefined until Angular has rendered it). We only use it to
@@ -32,6 +41,10 @@ export class QuotesComponent {
   // quote is open. True while that route is active; the template's
   // <router-outlet> sets it.
   readonly hasDetail = signal(false);
+
+  // The author box is hidden until the user turns it on.
+  private readonly authorInput = viewChild.required<ElementRef<HTMLInputElement>>('author');
+  protected readonly authorFilterOn = signal(false);
 
   // Shuffle state.
   readonly shuffling = signal(false);
@@ -98,6 +111,19 @@ export class QuotesComponent {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // ?. because test environments (jsdom) do not implement scrolling.
     element.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  // Turning it off also clears the filter: a hidden filter would be confusing.
+  protected toggleAuthorFilter(): void {
+    const input = this.authorInput().nativeElement;
+    this.authorFilterOn.update((on) => !on);
+    if (this.authorFilterOn()) {
+      // After rendering: a hidden box cannot take focus.
+      afterNextRender(() => input.focus({ preventScroll: true }), { injector: this.injector });
+    } else {
+      input.value = '';
+      this.store.applyAuthor('');
+    }
   }
 
   // Open a random quote from the whole table.

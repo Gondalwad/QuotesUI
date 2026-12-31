@@ -122,6 +122,10 @@ function messageFor(kind: AppErrorKind, body: unknown, problem?: ProblemDetails)
   if (kind === 'server') return DEFAULT_MESSAGES.server;
   // A plain JSON string, e.g. the auth endpoints' 400 "Email and password are required."
   if (typeof body === 'string' && body.trim()) return body.trim();
+  // { message: "..." }, e.g. a collection's 409 "Quote already exists in the collection."
+  if (isRecord(body) && typeof body['message'] === 'string' && body['message'].trim()) {
+    return body['message'].trim();
+  }
   // A 4xx problem document: its detail, else its title.
   if (problem?.detail?.trim()) return problem.detail.trim();
   if (problem?.title?.trim()) return problem.title.trim();

@@ -1,0 +1,51 @@
+<section class="page">
+  <header class="page-header">
+    <span class="page-header__eyebrow">Library</span>
+    <h1>My collections</h1>
+    <p class="page-header__lead">Keep the quotes that belong together. Only you can see them.</p>
+  </header>
+
+  <div class="split">
+    <section aria-label="My collections">
+      @if (loading()) {
+        <div class="stack" aria-busy="true">
+          <span class="sr-only">Loading collections…</span>
+          @for (row of [1, 2, 3]; track row) {
+            <div class="card card--flat"><span class="skeleton" style="width: 50%"></span></div>
+          }
+        </div>
+      } @else if (error(); as message) {
+        <div class="state state--error" role="alert">
+          <p class="state__title">Couldn't load your collections</p>
+          <p>{{ message }}</p>
+          <button type="button" class="btn btn--secondary" (click)="retry()">Try again</button>
+        </div>
+      } @else {
+        <ul class="list-plain stack">
+          @for (collection of collections(); track collection.id) {
+            <li>
+              <a class="card card--interactive" [routerLink]="['/collections', collection.id]">
+                <span class="cluster cluster--between">
+                  <span class="quote__text">{{ collection.name }}</span>
+                  <span class="badge badge--neutral">
+                    {{ collection.quoteCount }}
+                    {{ collection.quoteCount === 1 ? 'quote' : 'quotes' }}
+                  </span>
+                </span>
+              </a>
+            </li>
+          } @empty {
+            <li class="state">
+              <p class="state__title">No collections yet</p>
+              <p>Create one, then open any quote and save it there.</p>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <aside class="sticky-panel" aria-label="New collection">
+      <app-create-collection (created)="add($event)" />
+    </aside>
+  </div>
+</section>

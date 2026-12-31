@@ -2,6 +2,29 @@
 
 Newest first. For how the app works now, see the [README](README.md).
 
+## 30 December 2026
+
+### Collections
+
+- **New pages** for signed-in users: `/collections` lists your collections and creates new ones, and `/collections/12` shows one, where you can remove quotes or delete it.
+- **Save icon** in the corner of an open quote: it opens a popup with your collections as boxes. Each box has a 4:3 picture area, ready for wallpapers later. After a save the popup fades out by itself, unless the user touches it. Clicking a ticked collection takes the quote out again.
+- Only the owner can open or change a collection. The API enforces this.
+- A collection cannot be renamed yet, because the API has no endpoint for it.
+- All the code is in `src/app/collections/`.
+
+### Sign in with Microsoft
+
+- The login page has a **Sign in with Microsoft** button, for work, school and personal accounts.
+- A Microsoft user and an email user are separate users, even with the same email address.
+
+### Quotes page
+
+- The author filter is now behind a **Filter by author** switch above the search box. Turning it off hides the box and clears the filter.
+
+### Running locally
+
+- `npm start` now uses the API on `http://localhost:5012` instead of the live one.
+
 ## 27 December 2026
 
 ### Quotes page

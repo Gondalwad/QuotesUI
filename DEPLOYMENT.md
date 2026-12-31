@@ -27,6 +27,12 @@ The site and the gateway are on different domains, so the browser sends the cook
 
 `az functionapp cors credentials -n func-quotes-gateway-5317 -g rg-quotes-ui --enable true`
 
+## Sign in with Microsoft
+
+Before releasing it, add `https://mango-bush-05c169900.8.azurestaticapps.net/login` as a single-page application redirect URI of the `QuotesUI` app registration. Without it, the button leads to a Microsoft error page. A custom domain needs its own redirect URI.
+
+Release the API version with `Entra:AllowAnyAccount` first. An older one refuses accounts from other directories.
+
 ## CI/CD
 
 `.github/workflows/deploy.yml` tests and builds every pull request. A push to `main` also deploys, then runs a smoke test and Lighthouse (performance must be at least 95).

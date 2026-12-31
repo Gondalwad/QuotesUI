@@ -5,13 +5,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { EMAIL_MAX_LENGTH } from '../auth/auth.model';
 import { AuthService, describeLoginError } from '../auth/auth.service';
+import { MicrosoftButtonComponent } from '../auth/microsoft/microsoft-button.component';
 import { safeReturnUrl } from '../auth/return-url';
 import { toAppError } from '../core/http/app-error';
 
 // Sign-in page. Styled with the shared design system only (no component CSS).
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, MicrosoftButtonComponent],
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
