@@ -54,5 +54,9 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'collections',
+    loadChildren: () => import('./collections/collections.routes').then((m) => m.collectionRoutes),
+  },
   { path: '**', redirectTo: 'quotes' },
 ];

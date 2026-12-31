@@ -1,0 +1,91 @@
+/* Layout unique to this component. Shared styles live in src/styles/. */
+.save-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  background: currentColor;
+  -webkit-mask: var(--icon-bookmark) center / contain no-repeat;
+  mask: var(--icon-bookmark) center / contain no-repeat;
+}
+
+.popup {
+  width: min(42rem, calc(100vw - 2 * var(--space-4)));
+  max-height: 85dvh;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+.popup::backdrop { background: rgb(0 0 0 / 0.45); }
+
+/* After a save: wait, so the tick can be seen, then fade. The popup closes
+   when the animation ends; taking the class away cancels it. */
+.popup--leaving,
+.popup--leaving::backdrop {
+  animation: popup-leave 900ms var(--ease) 150ms forwards;
+}
+@keyframes popup-leave { to { opacity: 0; } }
+
+.popup__body { padding: var(--space-5); }
+
+/* Two boxes in a row on phones, three on wider screens. */
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+@media (min-width: 600px) {
+  .boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease);
+}
+button.box:hover:not(:disabled) { border-color: var(--color-primary); box-shadow: var(--shadow-md); }
+.box:disabled { opacity: 0.5; cursor: not-allowed; }
+.box--saved { border-color: var(--color-primary); }
+
+/* The picture area. Its 4:3 shape is fixed, so a wallpaper can fill it later
+   without changing the size of the box. */
+.box__cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 0;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-family: var(--font-serif);
+  font-size: var(--text-3xl);
+}
+.box--saved .box__cover { background-color: var(--color-primary); color: var(--color-on-primary); }
+
+.box__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+.box__name {
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

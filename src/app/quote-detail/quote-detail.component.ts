@@ -2,6 +2,7 @@ import { Component, computed, inject, input, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
+import { AddToCollectionComponent } from '../collections/add-to-collection/add-to-collection.component';
 import { toAppError } from '../core/http/app-error';
 import { QuoteService } from '../quotes/quote.service';
 import { QuotesStore } from '../quotes/quotes.store';
@@ -18,7 +19,7 @@ const SIZE_STEPS: ReadonlyArray<[maxLength: number, size: string]> = [
 // Page for quotes/:id. Reads the id from the URL and shows that quote.
 @Component({
   selector: 'app-quote-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, AddToCollectionComponent],
   templateUrl: './quote-detail.component.html',
   styleUrl: './quote-detail.component.css',
 })

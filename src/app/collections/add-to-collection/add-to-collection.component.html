@@ -1,0 +1,98 @@
+@if (auth.isAuthenticated()) {
+  <button
+    type="button"
+    class="icon-btn"
+    aria-label="Save to collection"
+    title="Save to collection"
+    aria-haspopup="dialog"
+    (click)="show()"
+  >
+    <span class="save-icon" aria-hidden="true"></span>
+  </button>
+
+  <!-- A click on the dialog itself, not on its content, is on the backdrop. -->
+  <dialog
+    #dialog
+    class="popup"
+    [class.popup--leaving]="leaving()"
+    aria-labelledby="save-title"
+    (close)="open.set(false)"
+    (pointerdown)="keepOpen()"
+    (keydown)="keepOpen()"
+    (wheel)="keepOpen()"
+    (animationend)="$event.target === dialog && leaving() && hide()"
+    (click)="$event.target === dialog && hide()"
+  >
+    @if (open()) {
+      <div class="popup__body stack">
+        <header class="cluster cluster--between">
+          <h2 id="save-title">Save to collection</h2>
+          <button type="button" class="icon-btn" aria-label="Close" (click)="hide()">
+            <span aria-hidden="true">✕</span>
+          </button>
+        </header>
+
+        @if (error(); as message) {
+          <p class="alert alert--error" role="alert">{{ message }}</p>
+        }
+
+        @if (loadError(); as message) {
+          <div class="state state--error" role="alert">
+            <p class="state__title">Couldn't load your collections</p>
+            <p>{{ message }}</p>
+            <button type="button" class="btn btn--secondary" (click)="retry()">Try again</button>
+          </div>
+        } @else if (!loading() && collections().length === 0) {
+          <div class="state">
+            <p class="state__title">No collections yet</p>
+            <a class="btn btn--primary" routerLink="/collections">Create a collection</a>
+          </div>
+        } @else {
+          <ul class="list-plain boxes" [attr.aria-busy]="loading()">
+            @if (loading()) {
+              @for (box of [1, 2, 3]; track box) {
+                <li class="box">
+                  <span class="box__cover skeleton"></span>
+                  <span class="box__text"><span class="skeleton"></span></span>
+                </li>
+              }
+            }
+            @for (collection of collections(); track collection.id) {
+              @let saved = savedIn().includes(collection.id);
+              @let full = !saved && collection.quoteCount >= maxQuotes;
+              <li>
+                <button
+                  type="button"
+                  class="box"
+                  [class.box--saved]="saved"
+                  [disabled]="full"
+                  [attr.aria-pressed]="saved"
+                  (click)="toggle(collection)"
+                >
+                  <!-- The collection's wallpaper will go here. -->
+                  <span class="box__cover" aria-hidden="true">
+                    {{ saved ? '✓' : collection.name.charAt(0) }}
+                  </span>
+                  <span class="box__text">
+                    <span class="box__name">{{ collection.name }}</span>
+                    <span class="help-text" aria-live="polite">
+                      @if (saved) {
+                        Saved
+                      } @else if (full) {
+                        Full
+                      } @else {
+                        {{ collection.quoteCount }}
+                        {{ collection.quoteCount === 1 ? 'quote' : 'quotes' }}
+                      }
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+          <a class="help-text" routerLink="/collections">Create or manage collections</a>
+        }
+      </div>
+    }
+  </dialog>
+}

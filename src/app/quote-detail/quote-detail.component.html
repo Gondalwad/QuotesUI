@@ -3,6 +3,7 @@
     <h2 class="detail-title">Quote details</h2>
     @if (quote(); as q) {
       <span class="badge">#{{ q.id }}</span>
+      <app-add-to-collection [quoteId]="q.id" />
     }
     <!-- Small screens only: closes the bottom sheet (see the CSS). -->
     <a class="detail-close" routerLink="/quotes" aria-label="Close quote">
