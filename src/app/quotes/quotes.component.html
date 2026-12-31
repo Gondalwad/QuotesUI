@@ -12,6 +12,44 @@
       Previous.
     -->
     <section #listTop class="stack list-section" aria-label="Quote list">
+      <!--
+        The switch rests just above the search box. Turned on, it moves up and
+        the author box opens in its place, from the switch towards the left.
+        Turned off, both go back and the filter is cleared.
+      -->
+      <div class="author-filter" [class.is-open]="authorFilterOn()">
+        <button
+          type="button"
+          class="switch"
+          role="switch"
+          aria-controls="quote-author"
+          [attr.aria-checked]="authorFilterOn()"
+          (click)="toggleAuthorFilter()"
+        >
+          Filter by author
+        </button>
+        <label class="sr-only" for="quote-author">Author</label>
+        <!--
+          The API matches the whole name, so half a name would find nothing:
+          filter on Enter or on leaving the box (change), not while typing.
+          Emptying the box clears the filter at once.
+        -->
+        <input
+          #author
+          id="quote-author"
+          class="input"
+          type="search"
+          placeholder="Author's full name, then Enter"
+          autocomplete="off"
+          [attr.inert]="authorFilterOn() ? null : ''"
+          [attr.maxlength]="authorMaxLength"
+          aria-describedby="quote-search-status"
+          (input)="author.value || store.applyAuthor('')"
+          (keydown.enter)="store.applyAuthor(author.value)"
+          (change)="store.applyAuthor(author.value)"
+        />
+      </div>
+
       <div class="field search-field">
         <label class="sr-only" for="quote-search">Search quotes</label>
         <!--
@@ -29,28 +67,6 @@
           [value]="store.searchTerm()"
           (input)="store.onSearchInput(search.value)"
           (keydown.enter)="store.applySearch(search.value)"
-        />
-      </div>
-
-      <div class="field">
-        <label class="sr-only" for="quote-author">Filter by author</label>
-        <!--
-          The API matches the whole name, so half a name would find nothing:
-          filter on Enter or on leaving the box (change), not while typing.
-          Emptying the box clears the filter at once.
-        -->
-        <input
-          #author
-          id="quote-author"
-          class="input"
-          type="search"
-          placeholder="Author's full name, then Enter"
-          autocomplete="off"
-          [attr.maxlength]="authorMaxLength"
-          aria-describedby="quote-search-status"
-          (input)="author.value || store.applyAuthor('')"
-          (keydown.enter)="store.applyAuthor(author.value)"
-          (change)="store.applyAuthor(author.value)"
         />
       </div>
 
