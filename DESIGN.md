@@ -78,8 +78,10 @@ Add nav links to `.app-nav` in `app.ts` when routing arrives, for example `<a cl
 | Class | Variants | Notes |
 |---|---|---|
 | `.btn` | `--primary`, `--secondary`, `--ghost`, `--danger`, `--sm`, `--block` | At least 40px tall on touch screens. Use exactly one `--primary` per view. |
+| `.icon-btn` | | Round button with only an icon. Always give it an `aria-label`. |
 | `.card` | `--flat`, `--elevated`, `--interactive`, `--selected` | Put `--interactive` on a `<button>` or `<a>` for selectable rows. |
 | `.field` > `.label` + `.input` | `.help-text`, `.error-text`, `aria-invalid="true"` | Wrap a field in `.search-field` to get the search icon. |
+| `.switch` | | On/off setting: a `<button role="switch" aria-checked="...">` with its label as text. |
 | `.state` | `--error`; children `.state__title` + `<p>` | Loading, empty and error placeholders inside content areas. |
 | `.alert` | `--error`, `--success` | Form-level messages. |
 | `.skeleton`, `.spinner` | | Loading placeholders. Prefer skeletons that match the final layout. |
