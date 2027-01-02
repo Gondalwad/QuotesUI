@@ -8,7 +8,7 @@ Newest first. For how the app works now, see the [README](README.md).
 
 - **Starts at the first quote** instead of a random page, so the API can answer from its cache. Shuffle is still random.
 - **Loads faster:** the first 10 quotes are now part of the page's HTML, written during the build. See [DEPLOYMENT.md](DEPLOYMENT.md#prerendered-quotes-page).
-- The site is rebuilt every day, to keep those quotes current.
+- If those quotes change after a build, the page replaces them after loading.
 
 ## 30 December 2026
 

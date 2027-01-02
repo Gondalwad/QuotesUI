@@ -35,7 +35,7 @@ Release the API version with `Entra:AllowAnyAccount` first. An older one refuses
 
 ## CI/CD
 
-`.github/workflows/deploy.yml` tests and builds every pull request. A push to `main`, and a schedule every day at 03:17 UTC, also deploys, then runs a smoke test and Lighthouse (performance must be at least 95).
+`.github/workflows/deploy.yml` tests and builds every pull request. A push to `main` also deploys, then runs a smoke test and Lighthouse (performance must be at least 95).
 
 GitHub signs in to Azure with OIDC as `id-quotesui-deploy`, which is trusted only for the `main` branch of this repository. No secret is stored: the repository variables are IDs, and the Static Web Apps token is read during the run.
 
@@ -45,7 +45,7 @@ GitHub signs in to Azure with OIDC as `id-quotesui-deploy`, which is trusted onl
 
 - **New first quotes** reach the HTML at the next build. Until then the page shows the saved ones and replaces them after loading.
 - **If the API is down, the build fails** instead of saving an error page. The live site keeps its last version.
-- GitHub stops scheduled runs after 60 days without activity in a public repository. Turn them on again in the Actions tab.
+- There is no scheduled rebuild on purpose: each build wakes the database and uses its free monthly vCore-seconds. If the first quotes change for good, re-run the latest `main` workflow to save them in the page.
 
 ## Custom domain
 

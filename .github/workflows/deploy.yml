@@ -5,9 +5,6 @@ on:
     branches: [main]
   push:
     branches: [main]
-  # Every day, so the prerendered quotes page shows the current first quotes.
-  schedule:
-    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -60,7 +57,7 @@ jobs:
           include-hidden-files: true
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push'
     needs: [check-ui, check-gateway]
     runs-on: ubuntu-latest
     # Never cancel a deployment halfway; a newer one waits.
