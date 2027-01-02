@@ -25,6 +25,7 @@ export class MicrosoftAuthService {
   readonly isReturning = this.answer !== null;
 
   constructor() {
+    if (typeof window === 'undefined') return; // prerendering
     // Back from Microsoft's page can restore this page as it was, still busy.
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) this._busy.set(false);
@@ -119,6 +120,7 @@ export class MicrosoftAuthService {
 }
 
 function readAnswer(): string | null {
+  if (typeof window === 'undefined') return null; // prerendering
   const { pathname, hash } = window.location;
   return pathname === REDIRECT_PATH && /[#&](code|error)=/.test(hash) ? hash : null;
 }

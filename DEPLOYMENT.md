@@ -35,16 +35,24 @@ Release the API version with `Entra:AllowAnyAccount` first. An older one refuses
 
 ## CI/CD
 
-`.github/workflows/deploy.yml` tests and builds every pull request. A push to `main` also deploys, then runs a smoke test and Lighthouse (performance must be at least 95).
+`.github/workflows/deploy.yml` tests and builds every pull request. A push to `main`, and a schedule every day at 03:17 UTC, also deploys, then runs a smoke test and Lighthouse (performance must be at least 95).
 
 GitHub signs in to Azure with OIDC as `id-quotesui-deploy`, which is trusted only for the `main` branch of this repository. No secret is stored: the repository variables are IDs, and the Static Web Apps token is read during the run.
+
+## Prerendered quotes page
+
+`npm run build` reads the first 10 quotes from the live API and saves them in `quotes/index.html`. This happens only during the build: Azure serves static files, so the Free plan is enough. All other pages are drawn in the browser.
+
+- **New first quotes** reach the HTML at the next build. Until then the page shows the saved ones and replaces them after loading.
+- **If the API is down, the build fails** instead of saving an error page. The live site keeps its last version.
+- GitHub stops scheduled runs after 60 days without activity in a public repository. Turn them on again in the Actions tab.
 
 ## Custom domain
 
 1. Add a CNAME record pointing to `mango-bush-05c169900.8.azurestaticapps.net`.
 2. `az staticwebapp hostname set -n swa-quotes-ui -g rg-quotes-ui --hostname <domain>`
 3. `az functionapp cors add -n func-quotes-gateway-5317 -g rg-quotes-ui --allowed-origins https://<domain>`
-4. Give the gateway a name under the same domain, and use it in `src/environments/environment.production.ts` and `src/index.html`.
+4. Give the gateway a name under the same domain, and use it in `src/environments/environment.production.ts`, `src/index.html` and `.github/workflows/deploy.yml`.
 5. In QuotesAPI, set `RefreshCookie__SameSite=Strict` and `RefreshCookie__Partitioned=false`.
 
 ## Rollback

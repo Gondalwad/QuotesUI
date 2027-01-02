@@ -1,6 +1,6 @@
 /* Inter and Lora, self-hosted (public/fonts) so the first load needs no third
-   party. The browser downloads latin-ext only when a page uses it. The two
-   latin upright files are preloaded in index.html. */
+   party. The browser downloads latin-ext only when a page uses it. Inter's
+   latin file is preloaded in index.html. */
 
 @font-face {
   font-family: 'Inter';

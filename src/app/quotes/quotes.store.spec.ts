@@ -1,21 +1,18 @@
+import { ApplicationRef, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { QuotesStore, RANDOM_ROW_MAX, SEARCH_DEBOUNCE_MS } from './quotes.store';
+import { PRERENDERED, QuotesStore, SEARCH_DEBOUNCE_MS } from './quotes.store';
 
 // Responses below exist only in these tests, to drive the store's states.
 describe('QuotesStore', () => {
   let http: HttpTestingController;
   let store: QuotesStore;
 
-  // Landing picks a random row; pin Math.random so the first row is row 1.
-  // Math.random() = (row - 1) / RANDOM_ROW_MAX selects a given row.
-  const pickRow = (row: number) => vi.spyOn(Math, 'random').mockReturnValue((row - 1) / RANDOM_ROW_MAX);
   const quotesFrom = (firstId: number, count: number) =>
     Array.from({ length: count }, (_, i) => ({ id: firstId + i, author: 'A' + (firstId + i), text: 'T' + (firstId + i) }));
 
   beforeEach(() => {
-    pickRow(1);
     TestBed.configureTestingModule({
       providers: [QuotesStore, provideHttpClient(), provideHttpClientTesting()],
     });
@@ -32,7 +29,7 @@ describe('QuotesStore', () => {
   const ids = () => store.quotes().map((q) => q.id);
   const serverError = { status: 500, statusText: 'Server Error' };
 
-  it('loads 10 quotes from the random landing row without a search', () => {
+  it('loads 10 quotes from the first row without a search', () => {
     const req = list();
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.get('size')).toBe('10');
@@ -270,48 +267,62 @@ describe('QuotesStore', () => {
     expect(store.offset()).toBe(0);
   });
 
-  it('lands on the random page that holds the row, with one request', () => {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [QuotesStore, provideHttpClient(), provideHttpClientTesting()],
-    });
-    http = TestBed.inject(HttpTestingController);
-    pickRow(12345); // on page 1235: rows 12341..12350
-    store = TestBed.inject(QuotesStore);
-
+  it('lands on the first page with one request, and reads two pages for a range between them', () => {
     const req = list();
-    expect(req.request.params.get('page')).toBe('1235');
-    req.flush(quotesFrom(12341, 10));
-    expect(store.offset()).toBe(12340);
+    // Must stay identical to the URL that index.html requests early.
+    expect(req.request.urlWithParams).toBe('/api/quotes?page=1&size=10');
+    req.flush(quotesFrom(1, 10));
+    expect(store.offset()).toBe(0);
 
-    // A range that starts mid-page still reads the two pages that cover it.
-    store.loadAt(12344);
+    store.loadAt(4);
     const reqs = http.match((r) => r.url === '/api/quotes');
-    expect(reqs.map((r) => r.request.params.get('page'))).toEqual(['1235', '1236']);
-    reqs[0].flush(quotesFrom(12341, 10));
-    reqs[1].flush(quotesFrom(12351, 10));
+    expect(reqs.map((r) => r.request.params.get('page'))).toEqual(['1', '2']);
+    reqs[0].flush(quotesFrom(1, 10));
+    reqs[1].flush(quotesFrom(11, 10));
 
-    expect(store.offset()).toBe(12344);
-    expect(store.quotes().map((q) => q.id)).toEqual(quotesFrom(12345, 10).map((q) => q.id));
+    expect(store.offset()).toBe(4);
+    expect(ids()).toEqual(quotesFrom(5, 10).map((q) => q.id));
   });
 
-  it('lands on the page index.html preloaded, but only the first time', () => {
-    list().flush([]);
-    (window as { landingQuotesPage?: number }).landingQuotesPage = 42;
-    pickRow(12345);
-
-    for (const page of ['42', '1235']) {
+  describe('on a prerendered page', () => {
+    // Shows the saved quotes, then waits for the check for newer ones.
+    async function openPrerendered(): Promise<void> {
+      list().flush([]);
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [QuotesStore, provideHttpClient(), provideHttpClientTesting()],
       });
       http = TestBed.inject(HttpTestingController);
+      TestBed.inject(TransferState).set(PRERENDERED, true);
       store = TestBed.inject(QuotesStore);
-      const req = list();
-      // Must stay identical to the preloaded URL in index.html.
-      expect(req.request.urlWithParams).toBe(`/api/quotes?page=${page}&size=10`);
-      req.flush(quotesFrom(1, 10));
+      list().flush(quotesFrom(1, 10));
+      await TestBed.inject(ApplicationRef).whenStable();
+      await Promise.resolve();
     }
+
+    it('replaces the saved quotes when the API has newer ones', async () => {
+      await openPrerendered();
+      expect(ids()[0]).toBe(1);
+      list().flush(quotesFrom(21, 10));
+      expect(ids()[0]).toBe(21);
+      expect(TestBed.inject(TransferState).hasKey(PRERENDERED)).toBe(false);
+    });
+
+    it('keeps the saved quotes, without an error, when the API fails', async () => {
+      await openPrerendered();
+      list().flush(null, serverError);
+      expect(ids()).toEqual(quotesFrom(1, 10).map((q) => q.id));
+      expect(store.error()).toBeNull();
+    });
+
+    it('does not replace the list after the user moved on', async () => {
+      await openPrerendered();
+      const check = list();
+      store.next();
+      list().flush(quotesFrom(11, 10));
+      check.flush(quotesFrom(21, 10));
+      expect(ids()[0]).toBe(11);
+    });
   });
 
   it('shows the last 10 quotes when the range runs past the end of the table', () => {
@@ -334,8 +345,7 @@ describe('QuotesStore', () => {
     expect(store.hasNextPage()).toBe(false);
   });
 
-  // Regression: RANDOM_ROW_MAX is a guess, so the landing row can be far past
-  // the end of a smaller table.
+  // A range can start far past the end of a smaller table.
   describe('range far past the end of the table', () => {
     // Answers the open list requests and returns their page numbers.
     function answer(quotes: ReturnType<typeof quotesFrom>): (string | null)[] {

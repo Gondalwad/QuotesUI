@@ -11,6 +11,7 @@ import {
   withComponentInputBinding,
   withViewTransitions,
 } from '@angular/router';
+import { provideClientHydration } from '@angular/platform-browser';
 import { AuthService } from './auth/auth.service';
 import { apiInterceptors } from './core/http';
 import { routes } from './app.routes';
@@ -19,6 +20,10 @@ import { QuoteUrlSerializer } from './quotes/quote-url-serializer';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // Keeps the HTML of a prerendered page (app.config.server.ts) and reuses the
+    // API answers saved in it, instead of drawing the page again. npm start does
+    // not prerender, so there it logs a harmless NG0505 warning.
+    provideClientHydration(),
     provideRouter(
       routes,
       // Route parameters are passed to component inputs of the same name

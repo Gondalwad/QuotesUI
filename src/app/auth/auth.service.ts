@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { isPlatformServer } from '@angular/common';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   Observable,
@@ -76,7 +77,9 @@ export class AuthService {
   // the header, the login page and the interceptor can never disagree.
   private readonly session = signal<AuthSession | null>(null);
   private readonly expired = signal(false);
-  private readonly restoringSession = signal(false);
+  // Starts true while prerendering: the saved HTML is the same for everyone, so
+  // it must not say "Sign in" to a user who is signed in.
+  private readonly restoringSession = signal(isPlatformServer(inject(PLATFORM_ID)));
 
   // The refresh in progress, shared by everyone who needs its result.
   private refreshing: Observable<string | null> | undefined;

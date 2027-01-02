@@ -50,7 +50,7 @@ The login page has a **Sign in with Microsoft** button for work, school and pers
 
 ```bash
 npx ng test --watch=false        # the app
-npx ng build                     # production build, in dist/
+npm run build                    # production build, in dist/ (needs the live API)
 
 cd gateway && npm ci && npm test # the gateway
 ```
