@@ -1,9 +1,32 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { isPlatformServer } from '@angular/common';
+import {
+  ApplicationRef,
+  Injectable,
+  PLATFORM_ID,
+  TransferState,
+  computed,
+  effect,
+  inject,
+  makeStateKey,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  debounceTime,
+  filter,
+  forkJoin,
+  from,
+  map,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { toAppError } from '../core/http/app-error';
 import { Quote } from './quote.model';
-import { takePreloadedPage } from './landing-page';
 import { QuoteService } from './quote.service';
 
 // Outcome of one request, so stale requests never touch the signals.
@@ -28,6 +51,10 @@ interface ListQuery {
 // Wait this long after the last keystroke before searching, so typing
 // "wisdom" sends one request instead of six. Enter searches at once.
 export const SEARCH_DEBOUNCE_MS = 300;
+
+// Saved in the prerendered page, so the browser knows its quotes date from the
+// last build.
+export const PRERENDERED = makeStateKey<boolean>('quotes.prerendered');
 
 // Approximate number of rows in the Quotes table. Random rows are drawn
 // uniformly from 1..RANDOM_ROW_MAX, so two draws repeat with a chance of
@@ -141,10 +168,40 @@ export class QuotesStore {
       }
     });
 
-    // Landing: start on a random page instead of the first one. A whole
-    // page (not any row) needs one request instead of two.
-    const page = takePreloadedPage() ?? Math.ceil(randomRow() / this.pageSize);
-    this.loadAt((page - 1) * this.pageSize);
+    // Landing: the first page, which everyone shares, so the API can answer it
+    // from its cache. index.html requests the same URL early.
+    this.loadAt(0);
+
+    const transferState = inject(TransferState);
+    if (isPlatformServer(inject(PLATFORM_ID))) {
+      transferState.set(PRERENDERED, true);
+    } else if (transferState.get(PRERENDERED, false)) {
+      transferState.remove(PRERENDERED); // later visits load the list as usual
+      // Until the app is stable, requests get the answers saved in the page.
+      from(inject(ApplicationRef).whenStable())
+        .pipe(
+          switchMap(() => this.newerFirstPage()),
+          takeUntilDestroyed(),
+        )
+        .subscribe((quotes) => this._quotes.set(quotes));
+    }
+  }
+
+  // The first page, if the API now has other quotes than the prerendered ones.
+  // Emits nothing when it fails or when the user has moved on: the quotes on
+  // screen are still good.
+  private newerFirstPage(): Observable<Quote[]> {
+    return this.quoteService.getQuotes(1, this.pageSize).pipe(
+      filter(
+        (quotes) =>
+          quotes.length === this.pageSize &&
+          this.offset() === 0 &&
+          !this.isFiltered() &&
+          !this.loading() &&
+          JSON.stringify(quotes) !== JSON.stringify(this.quotes()),
+      ),
+      catchError(() => EMPTY),
+    );
   }
 
   // Load 10 quotes starting at a 0-based offset, within the active filters.

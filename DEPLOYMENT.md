@@ -39,12 +39,20 @@ Release the API version with `Entra:AllowAnyAccount` first. An older one refuses
 
 GitHub signs in to Azure with OIDC as `id-quotesui-deploy`, which is trusted only for the `main` branch of this repository. No secret is stored: the repository variables are IDs, and the Static Web Apps token is read during the run.
 
+## Prerendered quotes page
+
+`npm run build` reads the first 10 quotes from the live API and saves them in `quotes/index.html`. This happens only during the build: Azure serves static files, so the Free plan is enough. All other pages are drawn in the browser.
+
+- **New first quotes** reach the HTML at the next build. Until then the page shows the saved ones and replaces them after loading.
+- **If the API is down, the build fails** instead of saving an error page. The live site keeps its last version.
+- There is no scheduled rebuild on purpose: each build wakes the database and uses its free monthly vCore-seconds. If the first quotes change for good, re-run the latest `main` workflow to save them in the page.
+
 ## Custom domain
 
 1. Add a CNAME record pointing to `mango-bush-05c169900.8.azurestaticapps.net`.
 2. `az staticwebapp hostname set -n swa-quotes-ui -g rg-quotes-ui --hostname <domain>`
 3. `az functionapp cors add -n func-quotes-gateway-5317 -g rg-quotes-ui --allowed-origins https://<domain>`
-4. Give the gateway a name under the same domain, and use it in `src/environments/environment.production.ts` and `src/index.html`.
+4. Give the gateway a name under the same domain, and use it in `src/environments/environment.production.ts`, `src/index.html` and `.github/workflows/deploy.yml`.
 5. In QuotesAPI, set `RefreshCookie__SameSite=Strict` and `RefreshCookie__Partitioned=false`.
 
 ## Rollback

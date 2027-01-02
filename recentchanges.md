@@ -2,6 +2,14 @@
 
 Newest first. For how the app works now, see the [README](README.md).
 
+## 2 January 2027
+
+### Quotes page
+
+- **Starts at the first quote** instead of a random page, so the API can answer from its cache. Shuffle is still random.
+- **Loads faster:** the first 10 quotes are now part of the page's HTML, written during the build. See [DEPLOYMENT.md](DEPLOYMENT.md#prerendered-quotes-page).
+- If those quotes change after a build, the page replaces them after loading.
+
 ## 30 December 2026
 
 ### Collections
